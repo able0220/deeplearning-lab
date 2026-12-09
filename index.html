@@ -1,0 +1,1882 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>인공지능 딥러닝 실습 · 선형회귀 노트북</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<style>
+:root{
+  --ink:#1f2328; --sub:#5b6472; --line:#e3e6ea; --bg:#ffffff; --panel:#f5f7fa;
+  --cell:#f7f7f7; --accent:#1a56db; --accent-2:#0b3a6e; --navy:#0f3057;
+  --ok:#188038; --warn:#b06000; --err:#c5221f; --pos:#2563eb; --neg:#dc2626;
+  --mono:'D2Coding','Consolas','Menlo','Courier New',monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:'Pretendard','Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',system-ui,sans-serif;font-size:14px}
+button{font:inherit;cursor:pointer}
+/* ---------- top bar ---------- */
+.topbar{height:56px;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:20}
+.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#1a56db,#0b3a6e);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px;letter-spacing:.5px}
+.ttl{font-size:16px;font-weight:700}
+.ttl small{display:block;font-size:11.5px;font-weight:400;color:var(--sub);margin-top:1px}
+.spacer{flex:1}
+.tbtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
+.tbtn:hover{background:#f1f3f4}
+.tbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.tbtn.primary:hover{background:#1748b8}
+.rt{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:#fff;white-space:nowrap}
+.rt .dot{width:9px;height:9px;border-radius:50%;background:#f9ab00;box-shadow:0 0 0 3px #fef3d6}
+.rt.ready .dot{background:#34a853;box-shadow:0 0 0 3px #def3e4}
+.rt.fail .dot{background:var(--err);box-shadow:0 0 0 3px #fbe1df}
+/* ---------- layout ---------- */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,44%);height:calc(100vh - 56px)}
+.nb{overflow:auto;padding:18px 22px 120px 10px}
+.viz{overflow:auto;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px 60px}
+@media (max-width:1000px){.layout{grid-template-columns:1fr;height:auto}.nb,.viz{overflow:visible}}
+/* ---------- cells ---------- */
+.cell{display:flex;gap:6px;margin:6px 0;position:relative}
+.gutter{width:52px;flex:none;display:flex;flex-direction:column;align-items:center;padding-top:6px}
+.runbtn{width:30px;height:30px;border-radius:50%;border:none;background:transparent;display:grid;place-items:center;color:#444;position:relative}
+.runbtn svg{width:28px;height:28px}
+.runbtn:hover{background:#e8eaed}
+.cell.running .runbtn svg, .cell.queued .runbtn svg{display:none}
+.cell.running .runbtn::after, .cell.queued .runbtn::after{content:"";width:20px;height:20px;border-radius:50%;border:3px solid #c6d4f5;border-top-color:var(--accent);animation:spin .8s linear infinite}
+.cell.queued .runbtn::after{animation:none;border-color:#d7dbe0;border-style:dashed}
+@keyframes spin{to{transform:rotate(360deg)}}
+.count{font-family:var(--mono);font-size:11px;color:#888;margin-top:4px}
+.cbody{flex:1;min-width:0}
+.editor{background:var(--cell);border-radius:6px;border:1px solid transparent;transition:border-color .15s, box-shadow .3s}
+.cell.focus .editor{border-color:#c9d3e6}
+.editor.flash{box-shadow:0 0 0 3px #ffd54f}
+.CodeMirror{height:auto;background:transparent;font-family:var(--mono);font-size:14.5px;line-height:1.55;padding:6px 4px;border-radius:6px}
+.CodeMirror-scroll{min-height:28px}
+.cm-s-default .cm-keyword{color:#af00db}.cm-s-default .cm-number{color:#098658}.cm-s-default .cm-string{color:#a31515}
+.cm-s-default .cm-builtin{color:#795e26}.cm-s-default .cm-variable{color:#001080}.cm-s-default .cm-comment{color:#008000}
+.cm-s-default .cm-def{color:#795e26}.cm-s-default .cm-property{color:#1f2328}.cm-s-default .cm-operator{color:#333}
+textarea.fallback{width:100%;border:none;background:transparent;font-family:var(--mono);font-size:14.5px;line-height:1.55;padding:8px 10px;resize:vertical;min-height:60px;outline:none}
+.cell-tools{position:absolute;right:4px;top:-12px;display:none;gap:2px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px;z-index:3;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.cell.focus .cell-tools,.cell:hover .cell-tools{display:flex}
+.cell-tools button{border:none;background:transparent;border-radius:4px;padding:2px 7px;font-size:12px;color:#444}
+.cell-tools button:hover{background:#eef1f5}
+.output{font-family:var(--mono);font-size:13px;line-height:1.45}
+.output:empty{display:none}
+.output > *{margin:6px 0 0}
+.out-meta{font-family:inherit;font-size:11.5px;color:#888;display:flex;align-items:center;gap:6px;margin-top:4px!important}
+.out-meta .ok{color:var(--ok);font-weight:700}
+pre.stream{margin:0;white-space:pre-wrap;word-break:break-all;max-height:280px;overflow:auto;padding:4px 6px}
+pre.stream .bar{color:#34a853}
+pre.stderr{margin:0;white-space:pre-wrap;word-break:break-word;background:#fff8e6;color:#7a4b00;border-left:3px solid #f9ab00;padding:5px 8px;font-size:12px;border-radius:0 4px 4px 0}
+.result{white-space:pre-wrap;padding:2px 6px;color:#333}
+.err{background:#fdecea;border-left:3px solid var(--err);padding:8px 10px;border-radius:0 6px 6px 0;white-space:pre-wrap;overflow:auto}
+.err .ename{color:var(--err);font-weight:700}
+.err .arrow{color:#0a7d2c;font-weight:700}
+.err .hint{font-family:'Malgun Gothic',system-ui,sans-serif;margin-top:8px;padding:7px 10px;background:#fff;border-radius:6px;color:#333;border:1px solid #f3c7c3}
+.plotwrap{background:#fff;display:inline-block;max-width:100%;padding:4px}
+.plotwrap canvas{display:block;max-width:100%}
+/* ---------- text cells ---------- */
+.md{padding:4px 12px 4px 64px;line-height:1.7}
+.md h1{font-size:24px;margin:10px 0 6px}
+.md h2{font-size:18px;margin:22px 0 4px;display:flex;align-items:center;gap:9px}
+.md h2 .step{background:var(--accent);color:#fff;font-size:12px;font-weight:800;padding:3px 9px;border-radius:6px;letter-spacing:.5px}
+.md p{margin:4px 0;color:#333}
+.md code{font-family:var(--mono);background:#eef1f5;padding:1px 5px;border-radius:4px;font-size:13px}
+.md .tip{background:#eef4ff;border:1px solid #d6e2fb;border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13.5px}
+.md ul{margin:4px 0;padding-left:20px}
+.md kbd{font-family:var(--mono);font-size:12px;border:1px solid #c9ced6;border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#fff}
+.addbar{margin:16px 0 0 58px;display:flex;gap:8px}
+/* ---------- viz panel ---------- */
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:14.5px;display:flex;align-items:center;gap:8px}
+.card h3 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#eef1f5;color:var(--sub)}
+.card h3 .badge.live{background:#e6f4ea;color:var(--ok)}
+.card h3 .badge.pending{background:#fff4e0;color:var(--warn)}
+.card h3 .right{margin-left:auto;font-weight:400;font-size:12px;color:var(--sub)}
+.netsvg{width:100%;display:block}
+.netsvg .edge{transition:stroke-width .15s}
+.netsvg.training .edge{stroke-dasharray:6 5;animation:flow .6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-11}}
+.netnote{font-size:12.5px;color:var(--sub);margin-top:4px;line-height:1.55}
+.formula{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13.5px;margin-top:8px;padding:9px 11px;background:#f8fafc;border-radius:8px;align-items:center}
+.formula b{font-family:var(--mono);font-size:15px}
+.formula .lab{color:var(--sub);font-size:12px}
+.chartbox canvas{width:100%;display:block}
+.statrow{display:flex;gap:10px;margin-bottom:8px}
+.stat{flex:1;background:#f8fafc;border-radius:8px;padding:7px 10px}
+.stat .k{font-size:11.5px;color:var(--sub)}
+.stat .v{font-size:19px;font-weight:700;font-family:var(--mono)}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mini h4{margin:2px 0 4px;font-size:12.5px;color:var(--sub);font-weight:600}
+.ctrl{display:grid;grid-template-columns:92px 1fr 64px;align-items:center;gap:8px;margin:7px 0}
+.ctrl label{font-size:13px;color:#333}
+.ctrl label code{font-family:var(--mono);font-size:11.5px;color:var(--sub);display:block}
+.ctrl input[type=range]{width:100%;accent-color:var(--accent)}
+.ctrl .val{font-family:var(--mono);font-size:13.5px;text-align:right;font-weight:700;color:var(--accent-2)}
+.ctrl select{width:100%;padding:5px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+.sect{font-size:12px;font-weight:700;color:var(--accent);margin:12px 0 4px;letter-spacing:.3px}
+.sect:first-of-type{margin-top:0}
+.layers .lrow{display:grid;grid-template-columns:54px 1fr 110px 26px;align-items:center;gap:6px;margin:5px 0;padding:5px 7px;background:#f8fafc;border-radius:8px}
+.layers .lname{font-size:12.5px;font-weight:700;color:var(--navy)}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:#fff;overflow:hidden}
+.stepper button{border:none;background:#fff;width:28px;height:28px;font-size:16px;color:#333}
+.stepper button:hover{background:#eef1f5}
+.stepper span{min-width:58px;text-align:center;font-family:var(--mono);font-weight:700;font-size:13px}
+.layers select{padding:4px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:12.5px;background:#fff}
+.xbtn{border:none;background:transparent;color:#999;font-size:16px;border-radius:5px}
+.xbtn:hover{background:#fde8e7;color:var(--err)}
+.addlayer{border:1px dashed #b9c3d3;background:#fff;border-radius:8px;width:100%;padding:6px;color:var(--accent);margin-top:2px}
+.addlayer:hover{background:#f3f7ff}
+.check{font-size:12.5px;color:#333;display:flex;align-items:center;gap:6px;margin-top:4px}
+.bigrun{display:flex;gap:8px;margin-top:12px}
+.bigrun button{flex:1}
+.warnmsg{font-size:12px;color:var(--warn);margin-top:3px}
+.speed{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.speed button{border:none;background:#fff;padding:3px 9px;font-size:12px;color:var(--sub)}
+.speed button.on{background:var(--accent);color:#fff}
+.foot{font-size:11.5px;color:#8a929d;line-height:1.6;margin-top:6px}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="logo">AI</div>
+  <div class="ttl">선형회귀 딥러닝 실습 노트북<small>복사·붙여넣기 없이 바로 실행 · 실행하면 오른쪽에 그림으로 보여줘요</small></div>
+  <div class="spacer"></div>
+  <button class="tbtn primary" id="runAll" title="모든 셀을 위에서부터 차례로 실행">▶ 모두 실행</button>
+  <button class="tbtn" id="restart" title="변수를 모두 지우고 처음 상태로">↺ 런타임 다시 시작</button>
+  <div class="rt" id="rt"><span class="dot"></span><span id="rtText">런타임 연결 중…</span></div>
+</header>
+
+<main class="layout">
+  <section class="nb" id="nb"></section>
+
+  <aside class="viz" id="viz">
+    <div class="card">
+      <h3>🧠 인공신경망 구조 <span class="badge" id="netBadge">코드 미리보기</span><span class="right" id="netParams"></span></h3>
+      <svg class="netsvg" id="netSvg" viewBox="0 0 520 240"></svg>
+      <div class="netnote" id="netNote"></div>
+      <div class="formula" id="formula"></div>
+    </div>
+
+    <div class="card">
+      <h3>📈 데이터와 AI의 예측선 <span class="badge" id="dataBadge">데이터 없음</span>
+        <span class="right">애니메이션 <span class="speed" id="speed"><button data-s="fast">빠르게</button><button data-s="normal" class="on">보통</button><button data-s="slow">느리게</button></span></span></h3>
+      <div class="statrow">
+        <div class="stat"><div class="k">학습 횟수 (epoch)</div><div class="v" id="stEpoch">0</div></div>
+        <div class="stat"><div class="k">손실 loss (작을수록 좋아요)</div><div class="v" id="stLoss">–</div></div>
+      </div>
+      <div class="chartbox"><canvas id="dataChart"></canvas></div>
+      <div class="twocol" style="margin-top:8px">
+        <div class="mini chartbox"><h4>손실(loss)이 줄어드는 모습</h4><canvas id="lossChart"></canvas></div>
+        <div class="mini chartbox"><h4>경사 하강법: 손실 언덕 내려가기</h4><canvas id="gdChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card" id="controls">
+      <h3>🎛️ 숫자 조절 <span class="right">바꾸면 왼쪽 코드가 바뀌어요 · 실행해야 그림에 반영</span></h3>
+      <div class="sect">STEP 2 · 데이터</div>
+      <div class="ctrl"><label>점 개수<code>num</code></label><input type="range" id="cNum" min="10" max="2000" step="10"><span class="val" id="vNum"></span></div>
+      <div class="ctrl"><label>기울기<code>x1*1.7</code></label><input type="range" id="cSlope" min="-3" max="3" step="0.1"><span class="val" id="vSlope"></span></div>
+      <div class="ctrl"><label>절편<code>+ 0.7</code></label><input type="range" id="cInter" min="-3" max="3" step="0.1"><span class="val" id="vInter"></span></div>
+      <div class="ctrl"><label>흩어짐(노이즈)<code>normal(0,0.55)</code></label><input type="range" id="cNoise" min="0" max="2" step="0.05"><span class="val" id="vNoise"></span></div>
+      <label class="check"><input type="checkbox" id="autoData" checked> 데이터 숫자를 바꾸면 STEP 2 셀 자동 실행</label>
+
+      <div class="sect">STEP 3 · 인공신경망 층 <code style="font-weight:400;color:#888">Dense</code></div>
+      <div class="layers" id="layers"></div>
+      <div class="warnmsg" id="layerWarn"></div>
+
+      <div class="sect">STEP 4 · 학습 방법 <code style="font-weight:400;color:#888">compile</code></div>
+      <div class="ctrl"><label>손실 함수<code>loss</code></label><select id="cLoss"><option value="mean_squared_error">mean_squared_error (오차²)</option><option value="mean_absolute_error">mean_absolute_error (|오차|)</option></select><span></span></div>
+      <div class="ctrl"><label>옵티마이저<code>optimizer</code></label><select id="cOpt"><option value="adam">adam</option><option value="sgd">sgd</option><option value="rmsprop">rmsprop</option><option value="adagrad">adagrad</option></select><span></span></div>
+      <div class="ctrl"><label>학습률<code>learning_rate</code></label><input type="range" id="cLr" min="-4" max="0" step="0.1"><span class="val" id="vLr"></span></div>
+
+      <div class="sect">STEP 5 · 학습 <code style="font-weight:400;color:#888">fit</code></div>
+      <div class="ctrl"><label>반복 횟수<code>epochs</code></label><input type="range" id="cEpochs" min="10" max="1000" step="10"><span class="val" id="vEpochs"></span></div>
+
+      <div class="bigrun">
+        <button class="tbtn primary" id="trainBtn" title="STEP 3~6 셀을 차례로 실행">▶ 새로 만들고 학습 (STEP 3~6)</button>
+        <button class="tbtn" id="moreBtn" title="STEP 5~6 셀만 다시 실행">⟳ 이어서 학습 (STEP 5~6)</button>
+      </div>
+      <div class="foot">이 페이지는 브라우저 안에서 진짜 파이썬(Pyodide)과 numpy로 실행됩니다. <code>tensorflow</code>·<code>matplotlib</code>은 수업 코드가 그대로 돌아가도록 만든 가벼운 호환 엔진이라, 결과 숫자는 실제 코랩과 조금 다를 수 있어요.</div>
+    </div>
+  </aside>
+</main>
+
+<script type="text/x-python" id="pyShim">
+# ---- 브라우저용 tensorflow / matplotlib 호환 엔진 (numpy 기반) ----
+import sys, types, json, math, time, ast, traceback
+import numpy as np
+import js
+
+
+def _jsdefault(o):
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    if isinstance(o, np.floating):
+        return float(o)
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.bool_):
+        return bool(o)
+    return str(o)
+
+
+def _emit(kind, **d):
+    try:
+        sys.stdout.flush()
+        sys.stderr.flush()
+    except Exception:
+        pass
+    d['kind'] = kind
+    js.pyEmit(json.dumps(d, default=_jsdefault))
+
+
+# ---------------- activations ----------------
+def _sig(z):
+    return 1.0 / (1.0 + np.exp(-np.clip(z, -60, 60)))
+
+
+_ACTS = {
+    'linear': (lambda z: z, lambda z, a: 1.0),
+    'relu': (lambda z: np.maximum(z, 0.0), lambda z, a: (z > 0).astype(float)),
+    'sigmoid': (_sig, lambda z, a: a * (1 - a)),
+    'tanh': (np.tanh, lambda z, a: 1 - a * a),
+}
+
+
+def relu(x):
+    return np.maximum(np.asarray(x, float), 0.0)
+
+
+def sigmoid(x):
+    return _sig(np.asarray(x, float))
+
+
+def tanh(x):
+    return np.tanh(np.asarray(x, float))
+
+
+def linear(x):
+    return np.asarray(x, float)
+
+
+def _act_name(a):
+    if a is None:
+        return 'linear'
+    if isinstance(a, str):
+        k = a.lower()
+        if k in _ACTS:
+            return k
+        raise ValueError(f"Could not interpret activation function identifier: {a}")
+    n = getattr(a, '__name__', '')
+    if n in _ACTS:
+        return n
+    raise ValueError(f"Could not interpret activation function identifier: {a}")
+
+
+# ---------------- layers ----------------
+class Dense:
+    _count = 0
+
+    def __init__(self, units, activation=None, input_dim=None, input_shape=None,
+                 name=None, use_bias=True, **kwargs):
+        if isinstance(units, float) and float(units).is_integer():
+            units = int(units)
+        if not isinstance(units, (int, np.integer)) or isinstance(units, bool) or units <= 0:
+            raise ValueError("Received an invalid value for `units`, expected a positive integer. "
+                             f"Received: units={units}")
+        self.units = int(units)
+        self.activation = _act_name(activation)
+        if input_shape is not None and input_dim is None:
+            input_dim = input_shape[-1] if hasattr(input_shape, '__len__') else input_shape
+        self.input_dim = int(input_dim) if input_dim is not None else None
+        self._has_input_arg = self.input_dim is not None
+        Dense._count += 1
+        self.name = name or ('dense' if Dense._count == 1 else f'dense_{Dense._count - 1}')
+        self.W = None
+        self.b = None
+
+    def build(self, n_in):
+        lim = math.sqrt(6.0 / (n_in + self.units))  # glorot_uniform (keras 기본값)
+        self.W = np.random.uniform(-lim, lim, (n_in, self.units))
+        self.b = np.zeros(self.units)
+
+    def __repr__(self):
+        return f"<Dense name={self.name}, built={self.W is not None}>"
+
+
+class Input:
+    def __init__(self, shape=None, **kw):
+        self.shape = shape
+
+
+# ---------------- losses ----------------
+def _mse(p, y):
+    d = p - y
+    return float(np.mean(d * d)), 2.0 * d / d.size
+
+
+def _mae(p, y):
+    d = p - y
+    return float(np.mean(np.abs(d))), np.sign(d) / d.size
+
+
+_LOSSES = {'mean_squared_error': ('mean_squared_error', _mse), 'mse': ('mean_squared_error', _mse),
+           'mean_absolute_error': ('mean_absolute_error', _mae), 'mae': ('mean_absolute_error', _mae)}
+
+
+class MeanSquaredError:
+    _key = 'mse'
+
+    def __init__(self, **kw):
+        pass
+
+
+class MeanAbsoluteError:
+    _key = 'mae'
+
+    def __init__(self, **kw):
+        pass
+
+
+def _get_loss(l):
+    if l is None:
+        return None, None
+    if isinstance(l, type) and hasattr(l, '_key'):
+        l = l()
+    if hasattr(l, '_key'):
+        return _LOSSES[l._key]
+    if isinstance(l, str) and l.lower() in _LOSSES:
+        return _LOSSES[l.lower()]
+    raise ValueError(f"Could not interpret loss identifier: {l}")
+
+
+# ---------------- optimizers ----------------
+class _Opt:
+    default_lr = 0.001
+    name = 'optimizer'
+
+    def __init__(self, learning_rate=None, **kw):
+        self.learning_rate = float(self.default_lr if learning_rate is None else learning_rate)
+        self.iterations = 0
+        self.state = {}
+        self._init(**kw)
+
+    def _init(self, **kw):
+        pass
+
+    def _st(self, i, p, n):
+        s = self.state.get(i)
+        if s is None or s[0].shape != p.shape:
+            s = [np.zeros_like(p) for _ in range(n)]
+            self.state[i] = s
+        return s
+
+    def apply(self, params, grads):
+        self.iterations += 1
+        for i, (p, g) in enumerate(zip(params, grads)):
+            self._upd(i, p, g)
+
+    def get_config(self):
+        return {'name': self.name, 'learning_rate': self.learning_rate}
+
+    def __repr__(self):
+        return f"<keras.src.optimizers.{self.name.lower()}.{self.name} object at {hex(id(self))}>"
+
+
+class SGD(_Opt):
+    default_lr = 0.01
+    name = 'SGD'
+
+    def _init(self, momentum=0.0, **kw):
+        self.momentum = float(momentum)
+
+    def _upd(self, i, p, g):
+        if self.momentum:
+            v, = self._st(i, p, 1)
+            v *= self.momentum
+            v -= self.learning_rate * g
+            p += v
+        else:
+            p -= self.learning_rate * g
+
+
+class Adam(_Opt):
+    default_lr = 0.001
+    name = 'Adam'
+
+    def _init(self, beta_1=0.9, beta_2=0.999, epsilon=1e-7, **kw):
+        self.b1, self.b2, self.eps = beta_1, beta_2, epsilon
+
+    def _upd(self, i, p, g):
+        m, v = self._st(i, p, 2)
+        t = self.iterations
+        m *= self.b1
+        m += (1 - self.b1) * g
+        v *= self.b2
+        v += (1 - self.b2) * g * g
+        a = self.learning_rate * math.sqrt(1 - self.b2 ** t) / (1 - self.b1 ** t)
+        p -= a * m / (np.sqrt(v) + self.eps)
+
+
+class RMSprop(_Opt):
+    default_lr = 0.001
+    name = 'RMSprop'
+
+    def _init(self, rho=0.9, epsilon=1e-7, **kw):
+        self.rho, self.eps = rho, epsilon
+
+    def _upd(self, i, p, g):
+        v, = self._st(i, p, 1)
+        v *= self.rho
+        v += (1 - self.rho) * g * g
+        p -= self.learning_rate * g / (np.sqrt(v) + self.eps)
+
+
+class Adagrad(_Opt):
+    default_lr = 0.001
+    name = 'Adagrad'
+
+    def _init(self, initial_accumulator_value=0.1, epsilon=1e-7, **kw):
+        self.acc0, self.eps = initial_accumulator_value, epsilon
+
+    def _upd(self, i, p, g):
+        s = self.state.get(i)
+        if s is None or s.shape != p.shape:
+            s = np.full_like(p, self.acc0)
+            self.state[i] = s
+        s += g * g
+        p -= self.learning_rate * g / (np.sqrt(s) + self.eps)
+
+
+_OPTS = {'adam': Adam, 'sgd': SGD, 'rmsprop': RMSprop, 'adagrad': Adagrad}
+
+
+def _get_opt(o):
+    if isinstance(o, _Opt):
+        return o
+    if isinstance(o, type) and issubclass(o, _Opt):
+        return o()
+    if isinstance(o, str) and o.lower() in _OPTS:
+        return _OPTS[o.lower()]()
+    raise ValueError(f"Could not interpret optimizer identifier: {o}")
+
+
+# ---------------- model ----------------
+def _as2d(a):
+    a = np.asarray(a, dtype=float)
+    if a.ndim == 0:
+        a = a.reshape(1, 1)
+    elif a.ndim == 1:
+        a = a.reshape(-1, 1)
+    elif a.ndim > 2:
+        a = a.reshape(a.shape[0], -1)
+    return a
+
+
+_BAR = '━' * 20
+
+
+class History:
+    def __init__(self):
+        self.history = {}
+        self.epoch = []
+        self.model = None
+
+    def __repr__(self):
+        return f"<keras.src.callbacks.history.History at {hex(id(self))}>"
+
+
+class Sequential:
+    _count = 0
+    _last = None
+
+    def __init__(self, layers=None, name=None):
+        Sequential._count += 1
+        self.name = name or ('sequential' if Sequential._count == 1 else f'sequential_{Sequential._count - 1}')
+        self.layers = []
+        self.optimizer = None
+        self.loss = None
+        self.loss_name = None
+        self.history = None
+        self._epochs_done = 0
+        self._warned = False
+        if layers is not None:
+            if not isinstance(layers, (list, tuple)):
+                layers = [layers]
+            for l in layers:
+                self.add(l)
+        Sequential._last = self
+
+    def add(self, layer):
+        if isinstance(layer, Input):
+            self._pending_input = layer.shape[-1] if hasattr(layer.shape, '__len__') else layer.shape
+            return
+        if not isinstance(layer, Dense):
+            raise ValueError(f"Only instances of `keras.Layer` can be added to a Sequential model. Received: {layer!r}")
+        if layer._has_input_arg and not self._warned:
+            self._warned = True
+            print("UserWarning: Do not pass an `input_shape`/`input_dim` argument to a layer. "
+                  "When using Sequential models, prefer using an `Input(shape)` object as the first layer in the model instead.",
+                  file=sys.stderr)
+        if not self.layers and getattr(self, '_pending_input', None) and layer.input_dim is None:
+            layer.input_dim = int(self._pending_input)
+        self.layers.append(layer)
+        self._try_build()
+        Sequential._last = self
+
+    def _try_build(self):
+        if not self.layers or self.layers[0].input_dim is None:
+            return
+        n = self.layers[0].input_dim
+        for l in self.layers:
+            if l.W is None or l.W.shape[0] != n:
+                l.build(n)
+            n = l.units
+
+    @property
+    def built(self):
+        return bool(self.layers) and all(l.W is not None for l in self.layers)
+
+    def _ensure_built(self, n_in):
+        if not self.layers:
+            raise ValueError("Sequential model has no layers. Add layers before using the model.")
+        if self.layers[0].W is None:
+            self.layers[0].input_dim = n_in
+            self._try_build()
+        if self.layers[0].W.shape[0] != n_in:
+            raise ValueError(f"Input 0 of layer \"{self.layers[0].name}\" is incompatible with the layer: "
+                             f"expected axis -1 of input shape to have value {self.layers[0].W.shape[0]}, "
+                             f"but received input with shape (None, {n_in})")
+
+    def compile(self, optimizer='rmsprop', loss=None, metrics=None, **kw):
+        self.optimizer = _get_opt(optimizer)
+        self.loss_name, self.loss = _get_loss(loss)
+        Sequential._last = self
+
+    def _forward(self, X):
+        zs, acts = [], [X]
+        a = X
+        for l in self.layers:
+            z = a @ l.W + l.b
+            a = _ACTS[l.activation][0](z)
+            zs.append(z)
+            acts.append(a)
+        return zs, acts
+
+    def _backward(self, zs, acts, dL):
+        grads = []
+        delta = dL
+        for i in reversed(range(len(self.layers))):
+            l = self.layers[i]
+            delta = delta * _ACTS[l.activation][1](zs[i], acts[i + 1])
+            grads.append(delta.sum(0))
+            grads.append(acts[i].T @ delta)
+            delta = delta @ l.W.T
+        grads.reverse()  # [W1, b1, W2, b2, ...]
+        return grads
+
+    def _params(self):
+        ps = []
+        for l in self.layers:
+            ps += [l.W, l.b]
+        return ps
+
+    def _weights_json(self):
+        return [[l.W.tolist(), l.b.tolist()] for l in self.layers] if self.built else None
+
+    def _model_json(self):
+        return {
+            'name': self.name,
+            'id': id(self),
+            'layers': [{'units': l.units, 'act': l.activation, 'name': l.name} for l in self.layers],
+            'input_dim': self.layers[0].W.shape[0] if self.built else (self.layers[0].input_dim if self.layers else None),
+            'weights': self._weights_json(),
+            'optimizer': self.optimizer.name if self.optimizer else None,
+            'lr': self.optimizer.learning_rate if self.optimizer else None,
+            'loss': self.loss_name,
+            'epochs_done': self._epochs_done,
+        }
+
+    def fit(self, x=None, y=None, epochs=1, batch_size=None, verbose='auto', shuffle=True, **kw):
+        if self.optimizer is None:
+            raise RuntimeError("You must call `compile()` before using the model.")
+        if self.loss is None:
+            raise ValueError("No loss to compute. Provide a `loss` argument in `compile()`.")
+        X, Y = _as2d(x), _as2d(y)
+        if len(X) != len(Y):
+            raise ValueError("Data cardinality is ambiguous. Make sure all arrays contain the same number of samples."
+                             f"'x' sizes: {len(X)}\n'y' sizes: {len(Y)}")
+        self._ensure_built(X.shape[1])
+        Sequential._last = self
+        epochs = int(epochs)
+        bs = int(batch_size or 32)
+        n = len(X)
+        steps = max(1, math.ceil(n / bs))
+        params = self._params()
+        hist = []
+        _emit('fitstart', model=self._model_json(), epochs=epochs,
+              x=X[:5000, 0], y=Y[:5000, 0])
+        for ep in range(epochs):
+            t0 = time.time()
+            idx = np.random.permutation(n) if shuffle else np.arange(n)
+            tot = 0.0
+            for s in range(steps):
+                bi = idx[s * bs:(s + 1) * bs]
+                zs, acts = self._forward(X[bi])
+                L, dL = self.loss(acts[-1], np.broadcast_to(Y[bi], acts[-1].shape) if Y.shape[1] == 1 else Y[bi])
+                grads = self._backward(zs, acts, dL)
+                self.optimizer.apply(params, grads)
+                tot += L * len(bi)
+            loss = tot / n
+            hist.append(float(loss))
+            self._epochs_done += 1
+            ms = max(1, int(round((time.time() - t0) * 1000 / steps)))
+            log = None
+            if verbose != 0:
+                log = f"Epoch {ep + 1}/{epochs}\n{steps}/{steps} {_BAR} 0s {ms}ms/step - loss: {loss:.4f}"
+            _emit('epoch', epoch=ep + 1, epochs=epochs, loss=float(loss), log=log,
+                  weights=self._weights_json(), total=self._epochs_done)
+        h = History()
+        h.history = {'loss': hist}
+        h.epoch = list(range(epochs))
+        h.model = self
+        self.history = h
+        return h
+
+    def predict(self, x, batch_size=None, verbose='auto', **kw):
+        X = _as2d(x)
+        self._ensure_built(X.shape[1])
+        steps = max(1, math.ceil(len(X) / int(batch_size or 32)))
+        if verbose != 0:
+            print(f"{steps}/{steps} {_BAR} 0s 1ms/step")
+        return self._forward(X)[1][-1].copy()
+
+    def __call__(self, x):
+        X = _as2d(x)
+        self._ensure_built(X.shape[1])
+        return self._forward(X)[1][-1].copy()
+
+    def evaluate(self, x, y, verbose='auto', **kw):
+        if self.loss is None:
+            raise RuntimeError("You must call `compile()` before using the model.")
+        X, Y = _as2d(x), _as2d(y)
+        self._ensure_built(X.shape[1])
+        L, _ = self.loss(self._forward(X)[1][-1], Y)
+        steps = max(1, math.ceil(len(X) / 32))
+        if verbose != 0:
+            print(f"{steps}/{steps} {_BAR} 0s 1ms/step - loss: {L:.4f}")
+        return L
+
+    def get_weights(self):
+        out = []
+        for l in self.layers:
+            if l.W is not None:
+                out += [l.W.copy(), l.b.copy()]
+        return out
+
+    def set_weights(self, ws):
+        it = iter(ws)
+        for l in self.layers:
+            l.W = np.array(next(it), float)
+            l.b = np.array(next(it), float)
+
+    def count_params(self):
+        return sum(l.W.size + l.b.size for l in self.layers if l.W is not None)
+
+    def summary(self):
+        line = '━' * 57
+        print(f'Model: "{self.name}"')
+        print('┏' + '━' * 30 + '┳' + '━' * 16 + '┳' + '━' * 9 + '┓')
+        print(f"┃ {'Layer (type)':<29}┃ {'Output Shape':<15}┃ {'Param #':>7} ┃")
+        print('┡' + '━' * 30 + '╇' + '━' * 16 + '╇' + '━' * 9 + '┩')
+        tot = 0
+        for l in self.layers:
+            p = (l.W.size + l.b.size) if l.W is not None else 0
+            tot += p
+            print(f"│ {l.name + ' (Dense)':<29}│ {'(None, ' + str(l.units) + ')':<15}│ {p:>7} │")
+        print('└' + '─' * 30 + '┴' + '─' * 16 + '┴' + '─' * 9 + '┘')
+        print(f" Total params: {tot}")
+        print(f" Trainable params: {tot}")
+        print(" Non-trainable params: 0")
+
+    def __repr__(self):
+        return f"<Sequential name={self.name}, built={self.built}>"
+
+
+# ---------------- module registration ----------------
+def _mod(name, **attrs):
+    m = types.ModuleType(name)
+    for k, v in attrs.items():
+        setattr(m, k, v)
+    sys.modules[name] = m
+    return m
+
+
+_models = _mod('keras.models', Sequential=Sequential)
+_layers = _mod('keras.layers', Dense=Dense, Input=Input)
+_optim = _mod('keras.optimizers', SGD=SGD, Adam=Adam, RMSprop=RMSprop, Adagrad=Adagrad)
+_losses = _mod('keras.losses', MeanSquaredError=MeanSquaredError, MeanAbsoluteError=MeanAbsoluteError)
+_actmod = _mod('keras.activations', relu=relu, sigmoid=sigmoid, tanh=tanh, linear=linear)
+_keras = _mod('keras', models=_models, layers=_layers, optimizers=_optim, losses=_losses,
+              activations=_actmod, Sequential=Sequential, Input=Input, __version__='3 (browser)')
+for _sub in ('models', 'layers', 'optimizers', 'losses', 'activations'):
+    sys.modules['tensorflow.keras.' + _sub] = getattr(_keras, _sub)
+sys.modules['tensorflow.keras'] = _keras
+_tf = _mod('tensorflow', keras=_keras, __version__='2.x (브라우저 실습 엔진)',
+           nn=types.SimpleNamespace(relu=relu, sigmoid=sigmoid, tanh=tanh))
+
+# ---------------- matplotlib.pyplot ----------------
+_CYCLE = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf']
+_CMAP = {'b': '#0000ff', 'g': '#008000', 'r': '#ff0000', 'c': '#00bfbf', 'm': '#bf00bf', 'y': '#bfbf00', 'k': '#000000', 'w': '#ffffff'}
+_MARKERS = set('o.,xs^v*+dDph<>')
+
+
+def _parse_fmt(s):
+    color = marker = ls = None
+    i = 0
+    while i < len(s):
+        two = s[i:i + 2]
+        if two in ('--', '-.'):
+            ls = two
+            i += 2
+            continue
+        ch = s[i]
+        if ch in '-:':
+            ls = ch
+        elif ch in _CMAP and color is None:
+            color = _CMAP[ch]
+        elif ch in _MARKERS and marker is None:
+            marker = ch
+        else:
+            return None
+        i += 1
+    return color, marker, ls
+
+
+class _Line:
+    def __repr__(self):
+        return f"<matplotlib.lines.Line2D at {hex(id(self))}>"
+
+
+class _Figure:
+    def __init__(self, figsize=None):
+        self.series = []
+        self.title = self.xlabel = self.ylabel = None
+        self.legend = False
+        self.legend_warned = False
+        self.xlim = self.ylim = None
+        self.grid = False
+        self.figsize = figsize
+        self.ci = 0
+
+    def next_color(self):
+        c = _CYCLE[self.ci % len(_CYCLE)]
+        self.ci += 1
+        return c
+
+
+_figs = []
+
+
+def _fig():
+    if not _figs:
+        _figs.append(_Figure())
+    return _figs[-1]
+
+
+def _color(c):
+    if c is None:
+        return None
+    if isinstance(c, str):
+        if c in _CMAP:
+            return _CMAP[c]
+        return c.lower() if not c.startswith('#') else c
+    if isinstance(c, (tuple, list)) and len(c) >= 3:
+        return 'rgb(%d,%d,%d)' % tuple(int(float(v) * 255) for v in c[:3])
+    return str(c)
+
+
+def _clean(a):
+    a = np.asarray(a, dtype=float).ravel()
+    return [v if math.isfinite(v) else None for v in a.tolist()]
+
+
+def figure(figsize=None, **kw):
+    f = _Figure(figsize)
+    _figs.append(f)
+    return f
+
+
+def plot(*args, **kw):
+    f = _fig()
+    args = list(args)
+    out = []
+    while args:
+        if len(args) >= 2 and not isinstance(args[1], str):
+            x, y = args.pop(0), args.pop(0)
+        else:
+            x, y = None, args.pop(0)
+        fmt = args.pop(0) if args and isinstance(args[0], str) else None
+        y = np.asarray(y, dtype=float)
+        if y.ndim == 0:
+            y = y.reshape(1)
+        if x is None:
+            x = np.arange(y.shape[0], dtype=float)
+        x = np.asarray(x, dtype=float).ravel()
+        if y.size == x.size:
+            cols = [y.ravel()]
+        elif y.ndim == 2 and y.shape[0] == x.size:
+            cols = [y[:, j] for j in range(y.shape[1])]
+        else:
+            raise ValueError(f"x and y must have same first dimension, but have shapes {x.shape} and {y.shape}")
+        color = marker = ls = None
+        if fmt is not None:
+            p = _parse_fmt(fmt)
+            if p is None:
+                color = _color(fmt)
+            else:
+                color, marker, ls = p
+                if marker and not ls:
+                    ls = 'None'
+        color = _color(kw.get('color', kw.get('c', color)))
+        marker = kw.get('marker', marker)
+        ls = kw.get('linestyle', kw.get('ls', ls))
+        for col in cols:
+            f.series.append({
+                'x': _clean(x), 'y': _clean(col),
+                'color': color or f.next_color(),
+                'marker': marker, 'ls': ls or '-',
+                'lw': float(kw.get('linewidth', kw.get('lw', 1.5))),
+                'ms': float(kw.get('markersize', kw.get('ms', 6))),
+                'label': kw.get('label'),
+                'alpha': float(kw.get('alpha', 1)),
+            })
+            out.append(_Line())
+    return out
+
+
+def scatter(x, y, s=None, c=None, marker='o', alpha=None, label=None, color=None, **kw):
+    f = _fig()
+    col = _color(color if color is not None else (c if isinstance(c, str) else None))
+    ms = math.sqrt(float(s)) if s is not None and np.ndim(s) == 0 else 6
+    f.series.append({'x': _clean(x), 'y': _clean(y), 'color': col or f.next_color(), 'marker': marker,
+                     'ls': 'None', 'lw': 1, 'ms': ms, 'label': label,
+                     'alpha': float(alpha) if alpha is not None else 1})
+    return _Line()
+
+
+def legend(*a, **kw):
+    f = _fig()
+    f.legend = True
+    if not any(s.get('label') for s in f.series) and not f.legend_warned:
+        f.legend_warned = True
+        print("WARNING:matplotlib.legend:No artists with labels found to put in legend.  "
+              "Note that artists whose label start with an underscore are ignored when legend() is called with no argument.",
+              file=sys.stderr)
+
+
+def title(t, **kw):
+    _fig().title = str(t)
+
+
+def xlabel(t, **kw):
+    _fig().xlabel = str(t)
+
+
+def ylabel(t, **kw):
+    _fig().ylabel = str(t)
+
+
+def xlim(*a, **kw):
+    if len(a) == 1:
+        a = a[0]
+    _fig().xlim = [float(v) for v in a] if a else None
+
+
+def ylim(*a, **kw):
+    if len(a) == 1:
+        a = a[0]
+    _fig().ylim = [float(v) for v in a] if a else None
+
+
+def grid(b=True, *a, **kw):
+    _fig().grid = bool(b)
+
+
+def _flush():
+    while _figs:
+        f = _figs.pop(0)
+        if f.series:
+            _emit('plot', fig={'series': f.series, 'title': f.title, 'xlabel': f.xlabel, 'ylabel': f.ylabel,
+                               'legend': f.legend, 'xlim': f.xlim, 'ylim': f.ylim, 'grid': f.grid})
+
+
+def show(*a, **kw):
+    _flush()
+
+
+def clf():
+    if _figs:
+        _figs[-1] = _Figure()
+
+
+def close(*a, **kw):
+    _figs.clear()
+
+
+_plt = _mod('matplotlib.pyplot', plot=plot, scatter=scatter, legend=legend, title=title, xlabel=xlabel,
+            ylabel=ylabel, xlim=xlim, ylim=ylim, grid=grid, show=show, figure=figure, clf=clf, close=close)
+_mpl = _mod('matplotlib', pyplot=_plt, __version__='3 (browser)')
+
+
+# ---------------- cell runner ----------------
+_G = {'__name__': '__main__'}
+
+
+def _emit_error(e, src):
+    lines = src.split('\n')
+    frames = []
+    if isinstance(e, SyntaxError) and e.filename == '<cell>':
+        ln = e.lineno or 1
+        txt = lines[ln - 1] if 0 < ln <= len(lines) else (e.text or '')
+        caret = ' ' * max(0, (e.offset or 1) - 1) + '^'
+        frames.append({'line': ln, 'ctx': [[ln, txt, True]], 'caret': caret})
+    else:
+        for fr in traceback.extract_tb(e.__traceback__):
+            if fr.filename == '<cell>':
+                ln = fr.lineno
+                ctx = [[k, lines[k - 1], k == ln] for k in range(max(1, ln - 2), min(len(lines), ln + 2) + 1)]
+                frames.append({'line': ln, 'ctx': ctx})
+    _emit('error', ename=type(e).__name__, evalue=(e.msg if isinstance(e, SyntaxError) else str(e)), frames=frames)
+
+
+def _emit_state():
+    st = {'has_np': 'np' in _G}
+    xd, yd = _G.get('x_data'), _G.get('y_data')
+    try:
+        if isinstance(xd, np.ndarray) and isinstance(yd, np.ndarray) and xd.size == yd.size and 0 < xd.size <= 20000:
+            st['x'] = _clean(xd)[:5000]
+            st['y'] = _clean(yd)[:5000]
+    except Exception:
+        pass
+    if Sequential._last is not None and Sequential._last.layers:
+        st['model'] = Sequential._last._model_json()
+    _emit('state', **st)
+
+
+def _run_cell(src):
+    try:
+        try:
+            tree = ast.parse(src, filename='<cell>', mode='exec')
+        except SyntaxError as e:
+            _emit_error(e, src)
+            return
+        last = None
+        if tree.body and isinstance(tree.body[-1], ast.Expr):
+            last = ast.Expression(body=tree.body.pop().value)
+        try:
+            exec(compile(tree, '<cell>', 'exec'), _G)
+            if last is not None:
+                v = eval(compile(last, '<cell>', 'eval'), _G)
+                if v is not None:
+                    _G['_'] = v
+                    _flush()
+                    _emit('result', text=repr(v))
+        except BaseException as e:
+            _emit_error(e, src)
+    finally:
+        try:
+            _flush()
+        except Exception:
+            pass
+        _emit_state()
+</script>
+
+<script type="text/js-worker" id="workerSrc">
+importScripts('https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js');
+let py = null, cur = null, runner = null;
+self.pyEmit = function (s) {
+  s = s.replace(/\bNaN\b|-?\bInfinity\b/g, 'null');
+  postMessage({ type: 'py', cell: cur, data: JSON.parse(s) });
+};
+const ready = (async () => {
+  postMessage({ type: 'status', text: '파이썬 엔진 내려받는 중… (처음 한 번 10~30초)' });
+  py = await loadPyodide();
+  postMessage({ type: 'status', text: 'numpy 준비 중…' });
+  await py.loadPackage('numpy');
+  py.setStdout({ batched: (t) => postMessage({ type: 'stdout', cell: cur, text: t }) });
+  py.setStderr({ batched: (t) => postMessage({ type: 'stderr', cell: cur, text: t }) });
+  py.runPython(SHIM);
+  runner = py.globals.get('_run_cell');
+  postMessage({ type: 'ready' });
+})().catch((e) => postMessage({ type: 'fatal', text: String(e && e.message || e) }));
+self.onmessage = async (e) => {
+  const m = e.data;
+  if (m.type !== 'run') return;
+  try { await ready; } catch (_) {}
+  if (!runner) { postMessage({ type: 'done', cell: m.cell, failed: true }); return; }
+  cur = m.cell;
+  const t0 = performance.now();
+  try { runner(m.code); }
+  catch (err) { postMessage({ type: 'py', cell: cur, data: { kind: 'error', ename: 'InternalError', evalue: String(err && err.message || err), frames: [] } }); }
+  postMessage({ type: 'done', cell: cur, ms: performance.now() - t0 });
+};
+</script>
+
+<script>
+/* =====================================================================
+   1. 노트북 내용 (PPT p.39~65)
+   ===================================================================== */
+const CELLS = [
+  { md: `<h1>🤖 선형회귀 딥러닝 실습</h1>
+    <p>GitHub에서 코드를 복사해 코랩에 붙여 넣던 과정을 <b>이 화면 하나</b>로 합쳤어요.</p>
+    <div class="tip">▶ 셀 왼쪽 실행 버튼을 누르거나 <kbd>Shift</kbd>+<kbd>Enter</kbd>로 실행하세요. 결과는 셀 바로 아래에 나와요.<br>
+    👉 셀을 <b>실행해야</b> 오른쪽에 그림이 나타나요. 🎛️ <b>숫자 조절</b>로 코드를 바꾸거나 코드를 직접 고친 뒤 실행해 보세요!</div>` },
+  { md: `<h2><span class="step">STEP 1</span> 도구 가져오기</h2>
+    <p><code>tensorflow</code> = 딥러닝 도구, <code>numpy</code> = 숫자 계산 도구, <code>matplotlib</code> = 그래프 그리는 도구</p>` },
+  { id: 'imports', code: `import tensorflow as tf
+import numpy as np
+import matplotlib.pyplot as plt` },
+  { md: `<h2><span class="step">STEP 2</span> 데이터 만들기</h2>
+    <p><b>y = 1.7x + 0.7</b> 근처에 흩어진 점을 <code>num</code>개 만들어요. AI는 이 식을 모른 채 점만 보고 식을 찾아내야 해요.</p>
+    <p><code>x_data</code> = 문제(입력 X), <code>y_data</code> = 답지(정답 Y)</p>` },
+  { id: 'data', code: `num = 200
+vet = []
+for i in range(num):
+  x1 = np.random.normal(0, 0.55)
+  y1 = x1*1.7 + 0.7 + np.random.normal(0,0.55)
+  vet.append([x1,y1])
+
+x_data = np.array([v[0] for v in vet])
+y_data = np.array([v[1] for v in vet])
+
+plt.plot(x_data, y_data, 'bo')
+plt.legend()
+plt.show()` },
+  { md: `<h2><span class="step">STEP 3</span> 인공신경망 만들기</h2>
+    <p><code>Dense(1, input_dim=1)</code> = 입력 1개를 받아 결과 1개를 내는 <b>인공신경망 1개</b>예요.</p>
+    <div class="tip">층을 늘리려면 <b>쉼표(,)</b>를 찍고 한 줄 더 쓴 뒤 <b>실행</b>해 보세요. 오른쪽 그림이 바뀌어요.<br>
+    <code>tf.keras.layers.Dense(1, input_dim=1),</code><br><code>tf.keras.layers.Dense(1)</code> &nbsp;→ 입력 → 🔵 → 🔵 → 결과</div>` },
+  { id: 'model', code: `lee = tf.keras.models.Sequential([
+    tf.keras.layers.Dense(1, input_dim=1)
+])` },
+  { md: `<h2><span class="step">STEP 4</span> 학습 방법 정하기</h2>
+    <p><code>loss='mean_squared_error'</code> → (예측값 Y\` − 답지 Y)² 의 평균. 틀린 정도(손실)를 숫자로 계산해요.</p>
+    <p><code>optimizer='adam'</code> → 경사 하강법. 손실 언덕에서 내려가는 방향을 찾아 가중치 W를 조금씩 고쳐요.</p>` },
+  { id: 'compile', code: `lee.compile(loss='mean_squared_error', optimizer='adam')` },
+  { md: `<h2><span class="step">STEP 5</span> 학습하기</h2>
+    <p><code>epochs=150</code> → 데이터 전체를 <b>150번 반복</b>해서 공부해요. <b>loss</b> 숫자가 점점 작아지는지 보세요.</p>
+    <div class="tip">이 셀을 <b>한 번 더 실행</b>하면 이어서 150번 더 공부해요. (총 300번)</div>` },
+  { id: 'fit', code: `lee.fit(x_data, y_data, epochs=150)` },
+  { md: `<h2><span class="step">STEP 6</span> 결과 확인</h2>
+    <p>파란 점 = 데이터, <span style="color:#d00;font-weight:700">빨간 선</span> = AI가 찾은 예측선. 점들 사이를 잘 지나가나요?</p>` },
+  { id: 'plot', code: `plt.plot(x_data, y_data, 'bo')
+plt.plot(x_data, lee.predict(x_data), 'Red')
+plt.legend()
+plt.show()` },
+  { md: `<h2><span class="step">도전!</span> 숫자를 바꿔 보세요</h2>
+    <ul>
+      <li><code>epochs</code>를 30, 300, 1000으로 바꾸면 빨간 선이 어떻게 달라질까?</li>
+      <li><code>optimizer='sgd'</code>로 바꾸거나 학습률을 키우면 더 빨리 배울까?</li>
+      <li>층을 2개, 3개로 늘려도 결과는 직선일까? (오른쪽 <b>AI가 찾은 식</b>을 확인!)</li>
+      <li>활성화 함수 <code>activation='relu'</code>를 넣으면 곡선도 만들 수 있을까?</li>
+    </ul>` },
+];
+
+/* =====================================================================
+   2. 런타임(웹 워커 + Pyodide)
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+let worker = null, kernelReady = false, kernelHasNp = false, execCount = 0;
+const evq = []; let pumping = false;
+const pendingDone = {};
+let animSpeed = 'normal';
+
+function startKernel() {
+  kernelReady = false; kernelHasNp = false;
+  setRt('wait', '런타임 연결 중…');
+  const shim = $('pyShim').textContent;
+  const src = 'const SHIM = ' + JSON.stringify(shim) + ';\n' + $('workerSrc').textContent;
+  try {
+    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  } catch (e) {
+    setRt('fail', '실행 엔진을 시작할 수 없어요: ' + e.message);
+    return;
+  }
+  const me = worker;
+  worker.onmessage = (e) => { if (worker === me) { evq.push(e.data); if (!pumping) pump(); } };
+  worker.onerror = (e) => setRt('fail', '실행 엔진 오류: ' + (e.message || '인터넷 연결을 확인하세요'));
+}
+function setRt(state, text) {
+  const el = $('rt');
+  el.className = 'rt' + (state === 'ready' ? ' ready' : state === 'fail' ? ' fail' : '');
+  $('rtText').textContent = text;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let sleepAcc = 0;
+async function pump() {
+  pumping = true;
+  while (evq.length) {
+    const m = evq.shift();
+    handleMsg(m);
+    if (m.type === 'py' && m.data.kind === 'epoch') {
+      const total = { fast: 900, normal: 2800, slow: 8000 }[animSpeed];
+      sleepAcc += total / Math.max(1, m.data.epochs);
+      if (sleepAcc >= 16) { await sleep(sleepAcc); sleepAcc = 0; }
+    }
+  }
+  sleepAcc = 0;
+  pumping = false;
+}
+
+function handleMsg(m) {
+  switch (m.type) {
+    case 'status': setRt('wait', m.text); break;
+    case 'ready': kernelReady = true; setRt('ready', '연결됨 · 파이썬 준비 완료'); break;
+    case 'fatal': setRt('fail', '연결 실패 — 인터넷 연결 후 새로고침 해 주세요'); console.error(m.text); break;
+    case 'stdout': appendStream(m.cell, m.text + '\n'); break;
+    case 'stderr': appendStderr(m.cell, m.text); break;
+    case 'py': handlePy(m.cell, m.data); break;
+    case 'done': finishCell(m.cell, m.ms, m.failed); break;
+  }
+}
+
+function handlePy(cellId, d) {
+  const c = cellById(cellId);
+  switch (d.kind) {
+    case 'plot': if (c) appendPlot(c, d.fig); break;
+    case 'result': if (c) addOut(c, 'div', 'result').textContent = d.text; break;
+    case 'error': if (c) appendError(c, d); break;
+    case 'fitstart': vizFitStart(d); break;
+    case 'epoch':
+      if (d.log && c) appendStream(cellId, d.log + '\n');
+      vizEpoch(d); break;
+    case 'state': vizState(d); break;
+  }
+}
+
+/* =====================================================================
+   3. 셀 UI
+   ===================================================================== */
+const cells = []; // {id, el, editor, outEl, countEl, getCode, setCode, lastStream}
+let cellSeq = 0;
+const RUN_SVG = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#5f6368"/><path d="M9.5 7.5v9l7-4.5z" fill="#fff"/></svg>';
+
+function cellById(id) { return cells.find((c) => c.id === id); }
+
+function buildNotebook() {
+  const nb = $('nb');
+  for (const spec of CELLS) {
+    if (spec.md) {
+      const d = document.createElement('div');
+      d.className = 'md'; d.innerHTML = spec.md; nb.appendChild(d);
+    } else {
+      nb.appendChild(makeCell(spec.id, spec.code));
+    }
+  }
+  const bar = document.createElement('div');
+  bar.className = 'addbar';
+  bar.innerHTML = '<button class="tbtn" id="addCell">＋ 코드 셀 추가</button>';
+  nb.appendChild(bar);
+  $('addCell').onclick = () => {
+    const el = makeCell(null, '');
+    nb.insertBefore(el, bar);
+    const c = cells[cells.length - 1];
+    c.focus();
+  };
+}
+
+function makeCell(id, code) {
+  const cid = id || ('cell' + (++cellSeq));
+  const el = document.createElement('div');
+  el.className = 'cell';
+  el.innerHTML = `<div class="gutter"><button class="runbtn" title="셀 실행 (Shift+Enter)">${RUN_SVG}</button><div class="count">[ ]</div></div>
+    <div class="cbody"><div class="cell-tools"><button data-a="run">▶ 실행</button><button data-a="clear">출력 지우기</button>${id ? '' : '<button data-a="del">🗑 삭제</button>'}</div>
+    <div class="editor"></div><div class="output"></div></div>`;
+  const c = { id: cid, el, outEl: el.querySelector('.output'), countEl: el.querySelector('.count'), lastStream: null };
+  const host = el.querySelector('.editor');
+  if (window.CodeMirror) {
+    const cm = CodeMirror(host, {
+      value: code, mode: 'python', indentUnit: 4, tabSize: 4, lineNumbers: false,
+      matchBrackets: true, viewportMargin: Infinity, lineWrapping: true,
+      extraKeys: {
+        'Shift-Enter': () => runAndNext(c), 'Ctrl-Enter': () => runCell(c), 'Cmd-Enter': () => runCell(c),
+        Tab: (cm) => cm.somethingSelected() ? cm.indentSelection('add') : cm.replaceSelection('    '),
+      },
+    });
+    c.getCode = () => cm.getValue();
+    c.setCode = (v) => { if (cm.getValue() !== v) cm.setValue(v); };
+    c.focus = () => cm.focus();
+    cm.on('change', (_, ch) => { if (ch.origin !== 'setValue') onCodeEdited(c); });
+    cm.on('focus', () => setFocus(c));
+    setTimeout(() => cm.refresh(), 0);
+  } else {
+    const ta = document.createElement('textarea');
+    ta.className = 'fallback'; ta.value = code; ta.spellcheck = false;
+    ta.rows = Math.max(2, code.split('\n').length);
+    host.appendChild(ta);
+    ta.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); runAndNext(c); }
+      else if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); runCell(c); }
+      else if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '    '); }
+    });
+    ta.addEventListener('input', () => onCodeEdited(c));
+    ta.addEventListener('focus', () => setFocus(c));
+    c.getCode = () => ta.value;
+    c.setCode = (v) => { ta.value = v; ta.rows = Math.max(2, v.split('\n').length); };
+    c.focus = () => ta.focus();
+  }
+  el.querySelector('.runbtn').onclick = () => runCell(c);
+  el.querySelector('.cell-tools').onclick = (e) => {
+    const a = e.target.dataset.a;
+    if (a === 'run') runCell(c);
+    if (a === 'clear') { c.outEl.innerHTML = ''; c.lastStream = null; }
+    if (a === 'del') { el.remove(); cells.splice(cells.indexOf(c), 1); }
+  };
+  cells.push(c);
+  return el;
+}
+
+function setFocus(c) { cells.forEach((x) => x.el.classList.toggle('focus', x === c)); }
+
+function runAndNext(c) {
+  runCell(c);
+  const i = cells.indexOf(c);
+  if (i >= 0 && i < cells.length - 1) { const n = cells[i + 1]; n.focus(); setFocus(n); n.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+}
+
+/* --- 실행 큐 --- */
+const runQ = []; let runBusy = false;
+function runCell(c) {
+  if (!c || c.queued) return;
+  c.queued = true;
+  c.el.classList.add('queued');
+  c.countEl.textContent = '[*]';
+  runQ.push(c);
+  kickRun();
+}
+async function kickRun() {
+  if (runBusy) return;
+  runBusy = true;
+  while (runQ.length) {
+    const c = runQ.shift();
+    if (!cells.includes(c)) continue;
+    await execCell(c);
+  }
+  runBusy = false;
+}
+function execCell(c) {
+  return new Promise((res) => {
+    c.el.classList.remove('queued'); c.el.classList.add('running');
+    c.outEl.innerHTML = ''; c.lastStream = null;
+    const code = c.getCode();
+    c.executedCode = code;
+    if (c.id === 'model') { vizModelCellRun(); }
+    pendingDone[c.id] = res;
+    if (!kernelReady) addOut(c, 'div', 'out-meta').textContent = '⏳ 런타임 연결이 끝나면 바로 실행돼요…';
+    worker.postMessage({ type: 'run', cell: c.id, code });
+  });
+}
+function finishCell(id, ms, failed) {
+  const c = cellById(id);
+  if (c) {
+    c.queued = false;
+    c.el.classList.remove('running', 'queued');
+    const waitMsg = [...c.outEl.querySelectorAll('.out-meta')].find((x) => x.textContent.startsWith('⏳'));
+    if (waitMsg) waitMsg.remove();
+    if (!failed) {
+      execCount += 1;
+      c.countEl.textContent = '[' + execCount + ']';
+      const hasErr = c.outEl.querySelector('.err');
+      const meta = addOut(c, 'div', 'out-meta');
+      meta.innerHTML = hasErr ? '<span style="color:var(--err)">✕ 오류</span>' : `<span class="ok">✓</span> ${(ms || 0) < 1000 ? '1초 미만' : ((ms / 1000).toFixed(1) + '초')}`;
+      c.lastStream = null;
+    } else c.countEl.textContent = '[ ]';
+    if (id === 'fit' || id === 'model') vizTrainingEnd();
+  }
+  const r = pendingDone[id]; delete pendingDone[id];
+  if (r) r();
+}
+
+/* --- 출력 --- */
+function addOut(c, tag, cls) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  c.outEl.appendChild(e);
+  if (!cls || !cls.includes('stream')) c.lastStream = null;
+  return e;
+}
+const esc = (s) => s.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+function appendStream(id, text) {
+  const c = cellById(id); if (!c) return;
+  if (!c.lastStream) { c.lastStream = addOut(c, 'pre', 'stream'); c.lastStream._buf = ''; }
+  const p = c.lastStream;
+  p._buf += text;
+  if (!p._raf) p._raf = setTimeout(() => {
+    p._raf = 0;
+    const atBottom = p.scrollHeight - p.scrollTop - p.clientHeight < 30;
+    p.innerHTML = esc(p._buf).replace(/(━+)/g, '<span class="bar">$1</span>');
+    if (atBottom) p.scrollTop = p.scrollHeight;
+  }, 30);
+}
+function appendStderr(id, text) {
+  const c = cellById(id); if (!c) return;
+  const last = c.outEl.lastElementChild;
+  if (last && last.classList.contains('stderr')) last.textContent += '\n' + text;
+  else addOut(c, 'pre', 'stderr').textContent = text;
+}
+function appendError(c, d) {
+  const box = addOut(c, 'div', 'err');
+  let h = `<span class="ename">${esc(d.ename)}</span>${' '.repeat(Math.max(2, 42 - d.ename.length))}Traceback (most recent call last)\n`;
+  for (const f of d.frames || []) {
+    h += `\n<span style="color:#0b5cad">셀의 ${f.line}번째 줄</span>\n`;
+    for (const [n, txt, hit] of f.ctx) h += (hit ? '<span class="arrow">----&gt; </span>' : '      ') + String(n).padEnd(3) + esc(txt) + '\n';
+    if (f.caret) h += '         ' + f.caret + '\n';
+  }
+  h += `\n<span class="ename">${esc(d.ename)}</span>: ${esc(d.evalue || '')}`;
+  const hint = errorHint(d);
+  if (hint) h += `<div class="hint">💡 ${hint}</div>`;
+  box.innerHTML = h;
+}
+function errorHint(d) {
+  const v = d.evalue || '';
+  if (d.ename === 'NameError') {
+    const m = v.match(/name '(\w+)'/); const n = m ? m[1] : '';
+    if (['tf', 'np', 'plt'].includes(n)) return `<b>${n}</b>을(를) 아직 모르는 상태예요. 맨 위 <b>STEP 1</b> 셀(import)을 먼저 실행하세요.`;
+    if (['x_data', 'y_data', 'num', 'vet'].includes(n)) return `<b>${n}</b>이(가) 아직 없어요. <b>STEP 2</b> 데이터 셀을 먼저 실행하세요.`;
+    if (n === 'lee') return `<b>lee</b>(인공신경망)가 아직 없어요. <b>STEP 3</b> 셀을 먼저 실행하세요.`;
+    return `<b>${n}</b>이라는 이름이 없어요. 철자를 확인하거나, 위쪽 셀을 먼저 실행했는지 확인하세요.`;
+  }
+  if (d.ename === 'SyntaxError' || d.ename === 'IndentationError') {
+    if (/comma/i.test(v)) return '쉼표(<b>,</b>)를 빠뜨린 것 같아요. 층과 층 사이에는 쉼표가 필요해요.';
+    return '문법 오류예요. 괄호 <b>( ) [ ]</b> 짝, 쉼표 <b>,</b>, 따옴표 <b>\' \'</b>, 들여쓰기를 확인해 보세요.';
+  }
+  if (/compile\(\)/.test(v)) return '학습 전에 <b>STEP 4</b> <code>lee.compile(...)</code> 셀을 먼저 실행하세요.';
+  if (/Could not interpret optimizer/.test(v)) return "optimizer 이름을 확인하세요: 'adam', 'sgd', 'rmsprop', 'adagrad'";
+  if (/Could not interpret loss/.test(v)) return "loss 이름을 확인하세요: 'mean_squared_error' 또는 'mean_absolute_error'";
+  if (/activation/.test(v)) return "activation 이름을 확인하세요: 'relu', 'sigmoid', 'tanh'";
+  if (d.ename === 'ModuleNotFoundError') return '이 실습 화면에서는 tensorflow, numpy, matplotlib만 쓸 수 있어요.';
+  return '';
+}
+function appendPlot(c, fig) {
+  const w = addOut(c, 'div', 'plotwrap');
+  const cv = document.createElement('canvas');
+  w.appendChild(cv);
+  drawChart(cv, Object.assign({ width: 470, height: 350 }, fig));
+}
+
+/* =====================================================================
+   4. 차트 (matplotlib 느낌)
+   ===================================================================== */
+function niceStep(range, target) {
+  const raw = range / target, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f < 1.5 ? 1 : f < 2.25 ? 2 : f < 3.5 ? 2.5 : f < 7.5 ? 5 : 10) * p;
+}
+function ticks(lo, hi, target) {
+  const st = niceStep(hi - lo || 1, target), out = [];
+  for (let v = Math.ceil(lo / st - 1e-9) * st; v <= hi + st * 1e-9; v += st) out.push(Math.abs(v) < st * 1e-9 ? 0 : v);
+  const dec = Math.max(0, -Math.floor(Math.log10(st) + 1e-9)) + (st / Math.pow(10, Math.floor(Math.log10(st))) === 2.5 ? 1 : 0);
+  return { vals: out, fmt: (v) => v.toFixed(Math.min(dec, 6)) };
+}
+function drawChart(cv, spec) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = spec.width || cv.parentElement.clientWidth || 400, H = spec.height || 260;
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  const fs = spec.font || 11;
+  const m = { l: spec.ml || 46, r: 12, t: spec.title ? 26 : 10, b: spec.xlabel ? 38 : 24 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  let xs = [], ys = [];
+  for (const s of spec.series) { for (const v of s.x) if (v != null) xs.push(v); for (const v of s.y) if (v != null) ys.push(v); }
+  if (spec.extraY) ys.push(...spec.extraY);
+  let [x0, x1] = spec.xlim || (xs.length ? [Math.min(...xs), Math.max(...xs)] : [0, 1]);
+  let [y0, y1] = spec.ylim || (ys.length ? [Math.min(...ys), Math.max(...ys)] : [0, 1]);
+  if (!spec.xlim) { const p = (x1 - x0 || 1) * 0.05; x0 -= p; x1 += p; }
+  if (!spec.ylim) { const p = (y1 - y0 || 1) * 0.05; y0 -= p; y1 += p; }
+  if (spec.yFloor0 && y0 < 0 && Math.min(...ys) >= 0) y0 = 0;
+  const X = (v) => m.l + (v - x0) / (x1 - x0) * pw, Y = (v) => m.t + ph - (v - y0) / (y1 - y0) * ph;
+  g.font = `${fs}px 'Segoe UI', 'Malgun Gothic', sans-serif`; g.fillStyle = '#222'; g.strokeStyle = '#222'; g.lineWidth = 1;
+  const tx = ticks(x0, x1, spec.xticks || 6), ty = ticks(y0, y1, spec.yticks || 5);
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (const v of tx.vals) { const x = Math.round(X(v)) + .5; if (x < m.l - 1 || x > m.l + pw + 1) continue;
+    if (spec.grid) { g.strokeStyle = '#eee'; g.beginPath(); g.moveTo(x, m.t); g.lineTo(x, m.t + ph); g.stroke(); g.strokeStyle = '#222'; }
+    g.beginPath(); g.moveTo(x, m.t + ph); g.lineTo(x, m.t + ph + 4); g.stroke(); g.fillText(tx.fmt(v), x, m.t + ph + 6); }
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (const v of ty.vals) { const y = Math.round(Y(v)) + .5; if (y < m.t - 1 || y > m.t + ph + 1) continue;
+    if (spec.grid) { g.strokeStyle = '#eee'; g.beginPath(); g.moveTo(m.l, y); g.lineTo(m.l + pw, y); g.stroke(); g.strokeStyle = '#222'; }
+    g.beginPath(); g.moveTo(m.l - 4, y); g.lineTo(m.l, y); g.stroke(); g.fillText(ty.fmt(v), m.l - 6, y); }
+  g.save(); g.beginPath(); g.rect(m.l, m.t, pw, ph); g.clip();
+  for (const s of spec.series) {
+    g.globalAlpha = s.alpha == null ? 1 : s.alpha;
+    g.strokeStyle = s.color; g.fillStyle = s.color;
+    if (s.ls && s.ls !== 'None' && s.ls !== '') {
+      g.lineWidth = s.lw || 1.5;
+      g.setLineDash(s.ls === '--' ? [6, 4] : s.ls === ':' ? [2, 3] : s.ls === '-.' ? [6, 3, 2, 3] : []);
+      g.beginPath(); let pen = false;
+      for (let i = 0; i < s.x.length; i++) { const a = s.x[i], b = s.y[i];
+        if (a == null || b == null) { pen = false; continue; }
+        if (!pen) { g.moveTo(X(a), Y(b)); pen = true; } else g.lineTo(X(a), Y(b)); }
+      g.stroke(); g.setLineDash([]);
+    }
+    if (s.marker) {
+      const r = Math.max(1.2, (s.ms || 6) * (spec.msScale || 0.55));
+      for (let i = 0; i < s.x.length; i++) { const a = s.x[i], b = s.y[i]; if (a == null || b == null) continue;
+        g.beginPath(); g.arc(X(a), Y(b), r, 0, 6.2832); g.fill(); }
+    }
+    if (s.dot) { g.beginPath(); g.arc(X(s.dot[0]), Y(s.dot[1]), 5.5, 0, 6.2832); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
+  }
+  g.globalAlpha = 1; g.restore();
+  g.strokeStyle = '#222'; g.lineWidth = 1; g.strokeRect(m.l + .5, m.t + .5, pw, ph);
+  g.fillStyle = '#222'; g.textBaseline = 'alphabetic';
+  if (spec.title) { g.textAlign = 'center'; g.font = `${fs + 2}px 'Segoe UI','Malgun Gothic',sans-serif`; g.fillText(spec.title, m.l + pw / 2, 18); g.font = `${fs}px 'Segoe UI','Malgun Gothic',sans-serif`; }
+  if (spec.xlabel) { g.textAlign = 'center'; g.fillText(spec.xlabel, m.l + pw / 2, H - 6); }
+  if (spec.ylabel) { g.save(); g.translate(12, m.t + ph / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText(spec.ylabel, 0, 0); g.restore(); }
+  if (spec.legend) {
+    const items = spec.series.filter((s) => s.label);
+    if (!items.length) { g.strokeStyle = '#ccc'; g.strokeRect(m.l + pw - 18.5, m.t + 6.5, 11, 11); }
+    else {
+      g.font = `${fs}px 'Segoe UI','Malgun Gothic',sans-serif`;
+      const lw = Math.max(...items.map((s) => g.measureText(s.label).width)) + 40, lh = fs + 7;
+      const bx = m.l + pw - lw - 8, by = m.t + 8;
+      g.fillStyle = 'rgba(255,255,255,.88)'; g.strokeStyle = '#ccc'; g.fillRect(bx, by, lw, items.length * lh + 8); g.strokeRect(bx + .5, by + .5, lw, items.length * lh + 8);
+      items.forEach((s, i) => { const yy = by + 4 + i * lh + lh / 2;
+        g.strokeStyle = s.color; g.fillStyle = s.color; g.lineWidth = s.lw || 1.5;
+        if (s.ls && s.ls !== 'None') { g.setLineDash(s.ls === '--' ? [5, 3] : []); g.beginPath(); g.moveTo(bx + 7, yy); g.lineTo(bx + 27, yy); g.stroke(); g.setLineDash([]); }
+        if (s.marker) { g.beginPath(); g.arc(bx + 17, yy, 3.5, 0, 6.2832); g.fill(); }
+        g.fillStyle = '#222'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(s.label, bx + 33, yy); });
+    }
+  }
+}
+
+/* =====================================================================
+   5. 코드 ↔ 숫자 조절 동기화
+   ===================================================================== */
+const OPT_CLASS = { adam: 'Adam', sgd: 'SGD', rmsprop: 'RMSprop', adagrad: 'Adagrad' };
+const OPT_DEFLR = { adam: 0.001, sgd: 0.01, rmsprop: 0.001, adagrad: 0.001 };
+const RE = {
+  num: /^(\s*num\s*=\s*)(\d+)/m,
+  y1: /(y1\s*=\s*x1\s*\*\s*)(-?[\d.]+)(\s*\+\s*)(-?[\d.]+)(\s*\+\s*np\.random\.normal\(\s*0\s*,\s*)([\d.]+)/,
+  seq: /Sequential\(\s*\[([\s\S]*?)\]\s*\)/,
+  epochs: /(epochs\s*=\s*)(\d+)/,
+  opt: /optimizer\s*=\s*('[^']*'|"[^"]*"|(?:tf\.keras\.|keras\.)?optimizers\.(\w+)\(([^)]*)\))/,
+  loss: /loss\s*=\s*['"]([^'"]+)['"]/,
+};
+const code = (id) => (cellById(id) ? cellById(id).getCode() : '');
+const setCellCode = (id, v) => { const c = cellById(id); if (c && c.getCode() !== v) { c.setCode(v); flash(c); onCodeEdited(c, true); } };
+function flash(c) { const e = c.el.querySelector('.editor'); e.classList.add('flash'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('flash'), 600); }
+const fmtNum = (v) => { const s = (+v).toFixed(2).replace(/0+$/, '').replace(/\.$/, ''); return s === '-0' ? '0' : s; };
+
+function parseDataParams(src) {
+  const s = src == null ? code('data') : src; const out = { num: 200, slope: 1.7, inter: 0.7, noise: 0.55 };
+  const a = s.match(RE.num); if (a) out.num = +a[2];
+  const b = s.match(RE.y1); if (b) { out.slope = +b[2]; out.inter = +b[4]; out.noise = +b[6]; }
+  return out;
+}
+function splitArgs(s) {
+  const out = []; let depth = 0, cur = '', q = null;
+  for (const ch of s) {
+    if (q) { cur += ch; if (ch === q) q = null; continue; }
+    if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; }
+    if ('([{'.includes(ch)) depth++; if (')]}'.includes(ch)) depth--;
+    if (ch === ',' && depth === 0) { out.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+function parseLayers(src) {
+  const s = src || code('model');
+  const m = s.match(RE.seq);
+  const body = m ? m[1] : s;
+  const layers = []; const re = /Dense\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g; let mm;
+  while ((mm = re.exec(body))) {
+    const L = { units: 1, act: 'linear', inDim: null };
+    splitArgs(mm[1]).forEach((a, i) => {
+      const kv = a.match(/^(\w+)\s*=\s*(.+)$/);
+      if (!kv && i === 0) L.units = parseInt(a, 10) || 1;
+      else if (kv) {
+        const [, k, v] = kv;
+        if (k === 'units') L.units = parseInt(v, 10) || 1;
+        if (k === 'input_dim') L.inDim = parseInt(v, 10) || 1;
+        if (k === 'activation') { const n = v.replace(/['"]/g, '').replace(/^.*\./, ''); L.act = n === 'None' ? 'linear' : n; }
+      }
+    });
+    layers.push(L);
+  }
+  return layers;
+}
+function layersToCode(layers) {
+  const lines = layers.map((L, i) => {
+    const args = [String(L.units)];
+    if (i === 0) args.push('input_dim=' + (L.inDim || 1));
+    if (L.act && L.act !== 'linear') args.push(`activation='${L.act}'`);
+    return `    tf.keras.layers.Dense(${args.join(', ')})`;
+  });
+  return 'Sequential([\n' + lines.join(',\n') + '\n])';
+}
+function parseCompile() {
+  const s = code('compile'); const out = { opt: 'adam', lr: null, loss: 'mean_squared_error' };
+  const o = s.match(RE.opt);
+  if (o) {
+    if (o[2]) { out.opt = o[2].toLowerCase(); const lr = (o[3] || '').match(/(?:learning_rate|lr)\s*=\s*([\d.eE+-]+)/); if (lr) out.lr = +lr[1]; }
+    else out.opt = o[1].replace(/['"]/g, '').toLowerCase();
+  }
+  const l = s.match(RE.loss); if (l) out.loss = l[1] === 'mse' ? 'mean_squared_error' : l[1] === 'mae' ? 'mean_absolute_error' : l[1];
+  return out;
+}
+const parseEpochs = () => { const m = code('fit').match(RE.epochs); return m ? +m[2] : 1; };
+
+let syncing = false;
+function syncControlsFromCode() {
+  syncing = true;
+  const d = parseDataParams();
+  $('cNum').value = d.num; $('vNum').textContent = d.num;
+  $('cSlope').value = d.slope; $('vSlope').textContent = fmtNum(d.slope);
+  $('cInter').value = d.inter; $('vInter').textContent = fmtNum(d.inter);
+  $('cNoise').value = d.noise; $('vNoise').textContent = fmtNum(d.noise);
+  const c = parseCompile();
+  if (OPT_CLASS[c.opt]) $('cOpt').value = c.opt;
+  if ([...$('cLoss').options].some((o) => o.value === c.loss)) $('cLoss').value = c.loss;
+  const lr = c.lr == null ? (OPT_DEFLR[c.opt] || 0.001) : c.lr;
+  $('cLr').value = Math.log10(lr); $('vLr').textContent = lrText(lr);
+  const ep = parseEpochs(); $('cEpochs').value = ep; $('vEpochs').textContent = ep;
+  renderLayerControls();
+  syncing = false;
+}
+const lrText = (lr) => (lr >= 0.01 ? (+lr.toPrecision(2)).toString() : lr.toExponential(0).replace('e-', 'e-'));
+
+function onDataControl() {
+  if (syncing) return;
+  const num = +$('cNum').value, slope = +$('cSlope').value, inter = +$('cInter').value, noise = +$('cNoise').value;
+  $('vNum').textContent = num; $('vSlope').textContent = fmtNum(slope); $('vInter').textContent = fmtNum(inter); $('vNoise').textContent = fmtNum(noise);
+  let s = code('data');
+  s = s.replace(RE.num, `$1${num}`);
+  s = s.replace(RE.y1, (_, a, _b, c, _d, e) => `${a}${fmtNum(slope)}${c}${fmtNum(inter)}${e}${fmtNum(noise)}`);
+  setCellCode('data', s);
+  renderViz();
+  clearTimeout(onDataControl._t);
+  onDataControl._t = setTimeout(() => { if ($('autoData').checked && kernelReady && kernelHasNp) runCell(cellById('data')); }, 350);
+}
+function onCompileControl() {
+  if (syncing) return;
+  const opt = $('cOpt').value;
+  let lr = Math.pow(10, +$('cLr').value);
+  if (this === $('cOpt')) { lr = OPT_DEFLR[opt]; $('cLr').value = Math.log10(lr); }
+  lr = +lr.toPrecision(2);
+  $('vLr').textContent = lrText(lr);
+  const optSrc = Math.abs(lr - OPT_DEFLR[opt]) < 1e-12 ? `'${opt}'` : `tf.keras.optimizers.${OPT_CLASS[opt]}(learning_rate=${lr})`;
+  let s = code('compile');
+  s = RE.opt.test(s) ? s.replace(RE.opt, 'optimizer=' + optSrc) : s;
+  s = RE.loss.test(s) ? s.replace(RE.loss, `loss='${$('cLoss').value}'`) : s;
+  setCellCode('compile', s);
+}
+function onEpochControl() {
+  if (syncing) return;
+  const ep = +$('cEpochs').value; $('vEpochs').textContent = ep;
+  setCellCode('fit', code('fit').replace(RE.epochs, `$1${ep}`));
+}
+function setLayers(layers) {
+  let s = code('model');
+  s = RE.seq.test(s) ? s.replace(RE.seq, layersToCode(layers)) : 'lee = tf.keras.models.' + layersToCode(layers);
+  setCellCode('model', s);
+}
+function renderLayerControls() {
+  const layers = parseLayers();
+  const box = $('layers'); box.innerHTML = '';
+  layers.forEach((L, i) => {
+    const row = document.createElement('div'); row.className = 'lrow';
+    const last = i === layers.length - 1;
+    row.innerHTML = `<span class="lname">${i + 1}층${last ? ' (출력)' : ''}</span>
+      <span class="stepper"><button data-a="-" title="뉴런 줄이기">−</button><span>뉴런 ${L.units}</span><button data-a="+" title="뉴런 늘리기">+</button></span>
+      <select data-a="act" title="활성화 함수"><option value="linear">활성화 없음</option><option value="relu">relu</option><option value="sigmoid">sigmoid</option><option value="tanh">tanh</option></select>
+      <button class="xbtn" data-a="del" title="이 층 지우기" ${layers.length <= 1 ? 'disabled style="visibility:hidden"' : ''}>✕</button>`;
+    row.querySelector('select').value = ['linear', 'relu', 'sigmoid', 'tanh'].includes(L.act) ? L.act : 'linear';
+    row.onclick = (e) => {
+      const a = e.target.dataset.a; if (!a || a === 'act') return;
+      if (a === '+') L.units = Math.min(16, L.units + 1);
+      if (a === '-') L.units = Math.max(1, L.units - 1);
+      if (a === 'del') layers.splice(i, 1);
+      setLayers(layers);
+    };
+    row.querySelector('select').onchange = (e) => { L.act = e.target.value; setLayers(layers); };
+    box.appendChild(row);
+  });
+  const add = document.createElement('button'); add.className = 'addlayer'; add.textContent = '＋ 층 추가 (Dense 한 줄 더)';
+  add.disabled = layers.length >= 6;
+  add.onclick = () => { layers.push({ units: 1, act: 'linear' }); setLayers(layers); };
+  box.appendChild(add);
+  const last = layers[layers.length - 1];
+  $('layerWarn').textContent = last && last.units !== 1 ? '⚠️ 마지막 층은 결과(예측값) 1개를 내야 해서 보통 뉴런 1개로 둬요.' : '';
+}
+
+function onCodeEdited(c, fromControl) {
+  if (!fromControl) { clearTimeout(onCodeEdited._t); onCodeEdited._t = setTimeout(syncControlsFromCode, 250); }
+  else if (c.id === 'model') renderLayerControls();
+  renderViz();
+}
+
+/* =====================================================================
+   6. 오른쪽 시각화
+   ===================================================================== */
+const viz = { data: null, model: null, weights: null, losses: [], modelId: null, training: false, epochNow: 0, epochTarget: 0, lastLoss: null };
+
+function vizModelCellRun() { /* 모델 셀을 다시 실행하면 새 모델 → 손실 기록 초기화는 state에서 처리 */ }
+function vizFitStart(d) {
+  if (d.model.id !== viz.modelId) { viz.modelId = d.model.id; viz.losses = []; }
+  viz.model = d.model; viz.weights = d.model.weights;
+  viz.data = { x: d.x, y: d.y };
+  viz.training = true; viz.epochTarget = d.model.epochs_done + d.epochs;
+  renderViz();
+}
+function vizEpoch(d) {
+  viz.weights = d.weights; viz.losses.push(d.loss); viz.lastLoss = d.loss; viz.epochNow = d.total;
+  scheduleRender();
+}
+function vizTrainingEnd() { viz.training = false; scheduleRender(); }
+function vizState(d) {
+  kernelHasNp = !!d.has_np;
+  if (d.x && d.y) viz.data = { x: d.x, y: d.y };
+  if (d.model) {
+    if (d.model.id !== viz.modelId) { viz.modelId = d.model.id; viz.losses = []; viz.lastLoss = null; }
+    viz.model = d.model; viz.weights = d.model.weights; viz.epochNow = d.model.epochs_done;
+  }
+  scheduleRender();
+}
+let rafPending = false;
+function scheduleRender() { if (!rafPending) { rafPending = true; setTimeout(() => { rafPending = false; renderViz(); }, 16); } }
+
+function sameArch(code, model) {
+  if (!model) return false;
+  if (code.length !== model.layers.length) return false;
+  return code.every((L, i) => L.units === model.layers[i].units && (L.act || 'linear') === model.layers[i].act);
+}
+// 실행한 셀의 내용만 보여줘요 (실행 전에는 그림을 숨겨 답이 미리 보이지 않게)
+function currentNet() {
+  const mc = cellById('model');
+  if (!mc || !mc.executedCode) return null;
+  const execLayers = parseLayers(mc.executedCode);
+  if (viz.model && sameArch(execLayers, viz.model)) {
+    // 학습(fit)을 시작하기 전에는 예측선·가중치·AI 식을 숨겨요
+    const trained = viz.training || viz.epochNow > 0;
+    return { layers: viz.model.layers.map((l) => ({ units: l.units, act: l.act })), inDim: viz.model.input_dim || 1, weights: trained ? viz.weights : null, live: true };
+  }
+  const inDim = (execLayers[0] && execLayers[0].inDim) || 1;
+  return { layers: execLayers, inDim, weights: null, live: false };
+}
+const truthRevealed = () => viz.epochNow > 0 && !viz.training && !!(cellById('data') && cellById('data').executedCode);
+const lockMsg = (t) => `<text x="260" y="105" text-anchor="middle" font-size="30">🔒</text><text x="260" y="140" text-anchor="middle" font-size="13.5" fill="#5b6472">${t}</text>`;
+
+function forward(weights, layers, x) {
+  let a = [x];
+  weights.forEach(([W, b], li) => {
+    const out = b.map((bj, j) => { let z = bj; for (let i = 0; i < a.length; i++) z += a[i] * W[i][j]; return z; });
+    const act = layers[li].act;
+    a = out.map((z) => act === 'relu' ? Math.max(0, z) : act === 'sigmoid' ? 1 / (1 + Math.exp(-z)) : act === 'tanh' ? Math.tanh(z) : z);
+  });
+  return a[0];
+}
+function linearCompose(weights, layers) {
+  if (!weights || layers.some((l) => l.act !== 'linear')) return null;
+  let M = [[1]], c = [0];
+  for (const [W, b] of weights) {
+    const nM = M.map((row) => W[0].map((_, j) => row.reduce((s, v, k) => s + v * W[k][j], 0)));
+    const nc = W[0].map((_, j) => c.reduce((s, v, k) => s + v * W[k][j], 0) + b[j]);
+    M = nM; c = nc;
+  }
+  return { w: M[0][0], b: c[0] };
+}
+
+function renderViz() { renderNet(); renderCharts(); }
+
+function renderNet() {
+  const net = currentNet();
+  const svg = $('netSvg');
+  const badge = $('netBadge');
+  if (!net) {
+    badge.textContent = '실행 전'; badge.className = 'badge';
+    svg.setAttribute('viewBox', '0 0 520 200'); svg.classList.remove('training');
+    svg.innerHTML = lockMsg('▶ STEP 3 셀을 실행하면 인공신경망이 나타나요');
+    $('netParams').textContent = ''; $('netNote').innerHTML = ''; $('formula').style.display = 'none';
+    return;
+  }
+  $('formula').style.display = '';
+  const edited = cellById('model').executedCode !== code('model');
+  if (edited) { badge.textContent = '코드가 바뀌었어요 · ▶ 실행하면 반영돼요'; badge.className = 'badge pending'; }
+  else if (net.live) { badge.textContent = viz.training ? '학습 중…' : (viz.epochNow ? `학습 ${viz.epochNow}회 완료` : '실행됨 · 아직 학습 전'); badge.className = 'badge live'; }
+  else { badge.textContent = '실행 중…'; badge.className = 'badge'; }
+  svg.classList.toggle('training', !!(net.live && viz.training));
+
+  const cols = [{ kind: 'in', n: net.inDim }].concat(net.layers.map((L) => ({ kind: 'neuron', n: L.units, act: L.act })));
+  if (net.layers.length) cols.push({ kind: 'out', n: net.layers[net.layers.length - 1].units });
+  const CAP = 7;
+  const maxShown = Math.max(...cols.map((c) => Math.min(c.n, CAP)), 1);
+  const H = Math.max(200, Math.min(420, 70 + maxShown * 52));
+  const Wd = 520, top = 22, bottom = 52;
+  svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`);
+  const colX = cols.map((_, i) => cols.length === 1 ? Wd / 2 : 46 + i * (Wd - 92) / (cols.length - 1));
+  const shown = cols.map((c) => c.n > CAP ? CAP - 1 : c.n);
+  const nodeY = (ci, k) => { const n = shown[ci] + (cols[ci].n > CAP ? 1 : 0); const avail = H - top - bottom; return top + avail / 2 + (k - (n - 1) / 2) * Math.min(52, avail / Math.max(n, 1)); };
+  const neuronCount = net.layers.reduce((s, L) => s + L.units, 0);
+  const maxN = Math.max(...net.layers.map((L) => Math.min(L.units, CAP)), 1);
+  const spacing = Math.min(52, (H - top - bottom) / Math.max(maxN + (net.layers.some((L) => L.units > CAP) ? 1 : 0), 1));
+  const r = Math.max(7, Math.min(30, spacing * 0.42, (Wd - 92) / Math.max(cols.length - 1, 1) / 4));
+  let h = `<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0f3057"/></marker></defs>`;
+  const totalEdges = cols.slice(0, -1).reduce((s, c, i) => s + (cols[i + 1].kind === 'neuron' ? shown[i] * shown[i + 1] : 0), 0);
+  // edges
+  for (let ci = 0; ci < cols.length - 1; ci++) {
+    const A = cols[ci], B = cols[ci + 1];
+    if (B.kind === 'out') {
+      for (let k = 0; k < shown[ci]; k++) { const y = nodeY(ci, k);
+        h += `<line x1="${colX[ci] + r + 2}" y1="${y}" x2="${colX[ci + 1] - 24}" y2="${nodeY(ci + 1, k)}" stroke="#0f3057" stroke-width="2.5" marker-end="url(#ah)"/>`; }
+      continue;
+    }
+    const W = net.weights && net.weights[ci - 0] ? net.weights[ci][0] : null;
+    for (let i = 0; i < shown[ci]; i++) for (let j = 0; j < shown[ci + 1]; j++) {
+      const x1 = colX[ci] + (A.kind === 'in' ? 22 : r), y1 = nodeY(ci, i), x2 = colX[ci + 1] - r - 3, y2 = nodeY(ci + 1, j);
+      let stroke = '#9aa7b8', sw = 2, op = 0.9;
+      if (W && W[i] && W[i][j] != null) { const w = W[i][j]; stroke = w >= 0 ? 'var(--pos)' : 'var(--neg)'; sw = 0.8 + Math.min(6, Math.abs(w) * 2.2); op = 0.35 + Math.min(0.6, Math.abs(w) * 0.4); }
+      h += `<line class="edge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw.toFixed(2)}" stroke-opacity="${op.toFixed(2)}" stroke-linecap="round"/>`;
+      if (W && totalEdges <= 6 && W[i]) {
+        const t = 0.42, mx = x1 + (x2 - x1) * t, my = y1 + (y2 - y1) * t - 8;
+        h += `<text x="${mx}" y="${my}" text-anchor="middle" font-size="11.5" font-family="Consolas,monospace" fill="#1f2328" paint-order="stroke" stroke="#fff" stroke-width="4">w=${W[i][j].toFixed(2)}</text>`;
+      }
+    }
+  }
+  // nodes
+  cols.forEach((c, ci) => {
+    for (let k = 0; k < shown[ci]; k++) {
+      const x = colX[ci], y = nodeY(ci, k);
+      if (c.kind === 'in') h += `<rect x="${x - 22}" y="${y - 22}" width="44" height="44" rx="4" fill="#0f3057"/><text x="${x}" y="${y + 6}" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">X</text>`;
+      else if (c.kind === 'out') h += `<rect x="${x - 22}" y="${y - 22}" width="44" height="44" rx="4" fill="#0f3057"/><text x="${x}" y="${y + 6}" text-anchor="middle" fill="#fff" font-size="17" font-weight="700">Y\`</text>`;
+      else {
+        const fill = c.act === 'linear' ? '#0f3057' : c.act === 'relu' ? '#6d28d9' : c.act === 'sigmoid' ? '#0e7490' : '#b45309';
+        h += `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+        if (r >= 24) h += `<text x="${x}" y="${y - 2}" text-anchor="middle" fill="#fff" font-size="11">인공</text><text x="${x}" y="${y + 12}" text-anchor="middle" fill="#fff" font-size="11">신경망</text>`;
+        const b = net.weights && net.weights[ci - 1] ? net.weights[ci - 1][1][k] : null;
+        if (b != null && neuronCount <= 6) h += `<text x="${x}" y="${y + r + 14}" text-anchor="middle" font-size="11" font-family="Consolas,monospace" fill="#5b6472">b=${b.toFixed(2)}</text>`;
+      }
+    }
+    if (c.n > CAP) { const y = nodeY(ci, shown[ci]); h += `<text x="${colX[ci]}" y="${y + 5}" text-anchor="middle" font-size="16" fill="#5b6472">⋮ +${c.n - shown[ci]}</text>`; }
+    const l1 = c.kind === 'in' ? '입력' : c.kind === 'out' ? '결과' : `${ci}층`;
+    const l2 = c.kind === 'in' ? 'X' : c.kind === 'out' ? '(예측값)' : `뉴런 ${c.n}` + (c.act !== 'linear' ? ` · ${c.act}` : '');
+    h += `<text x="${colX[ci]}" y="${H - 24}" text-anchor="middle" font-size="12" fill="#1f2328" font-weight="700">${l1}</text>`;
+    h += `<text x="${colX[ci]}" y="${H - 9}" text-anchor="middle" font-size="11" fill="#5b6472">${l2}</text>`;
+  });
+  if (!net.layers.length) h += `<text x="${Wd / 2}" y="${H / 2}" text-anchor="middle" font-size="13" fill="#999">STEP 3 코드에 Dense 층이 없어요</text>`;
+  svg.innerHTML = h;
+
+  // params & notes
+  let params = 0, nIn = net.inDim;
+  net.layers.forEach((L) => { params += nIn * L.units + L.units; nIn = L.units; });
+  $('netParams').textContent = net.layers.length ? `층 ${net.layers.length}개 · 뉴런 ${neuronCount}개 · 학습할 숫자 ${params}개` : '';
+  const flow = ['입력'].concat(net.layers.map(() => '🔵')).concat(['결과']).join(' → ');
+  $('netNote').innerHTML = net.layers.length ? `<b>${flow}</b><br>선의 <span style="color:var(--pos)">파란색</span>=양수 가중치, <span style="color:var(--neg)">빨간색</span>=음수 가중치, 굵을수록 큰 숫자예요.` : '';
+
+  // formula
+  const lc = linearCompose(net.weights, net.layers);
+  let truth = '<span style="color:#999;font-weight:400;font-family:inherit;font-size:13px">🔒 학습(STEP 5)이 끝나면 공개돼요</span>';
+  if (truthRevealed()) {
+    const d = parseDataParams(cellById('data').executedCode);
+    truth = `y = ${fmtNum(d.slope)}x ${d.inter < 0 ? '−' : '+'} ${fmtNum(Math.abs(d.inter))}`;
+  }
+  let ai = '<span style="color:#999">학습하면 여기에 나타나요</span>';
+  let note = '';
+  if (lc) ai = `<b style="color:#d00">y = ${lc.w.toFixed(2)}x ${lc.b < 0 ? '−' : '+'} ${Math.abs(lc.b).toFixed(2)}</b>`;
+  else if (net.weights) ai = '<b style="color:#d00">곡선 모양의 식</b> (활성화 함수가 있어 직선이 아니에요)';
+  if (net.layers.length > 1 && net.layers.every((L) => L.act === 'linear')) note = '<span class="lab" style="grid-column:1/3">💡 활성화 함수 없이 층만 쌓으면, 합쳐서 계산하면 결국 <b>직선 하나</b>와 같아요.</span>';
+  $('formula').innerHTML = `<span class="lab">정답 식 (데이터를 만든 식)</span><b style="color:#188038">${truth}</b><span class="lab">AI가 찾은 식</span>${ai}${note}`;
+}
+
+function renderCharts() {
+  const net = currentNet() || { layers: [], inDim: 1, weights: null, live: false };
+  const has = viz.data && viz.data.x && viz.data.x.length;
+  $('dataBadge').textContent = has ? `점 ${viz.data.x.length}개` : '실행 전';
+  $('dataBadge').className = 'badge' + (has ? ' live' : '');
+  $('stEpoch').textContent = viz.epochNow ? (viz.training ? `${viz.epochNow} / ${viz.epochTarget}` : viz.epochNow) : '0';
+  $('stLoss').textContent = viz.lastLoss != null ? viz.lastLoss.toFixed(4) : '–';
+
+  let xr = has ? [Math.min(...viz.data.x), Math.max(...viz.data.x)] : [-1.5, 1.5];
+  if (xr[1] - xr[0] < 1e-6) xr = [xr[0] - 1, xr[1] + 1];
+  const series = [];
+  if (has) series.push({ x: viz.data.x, y: viz.data.y, color: '#1f4fff', marker: 'o', ms: 6, alpha: 0.75, label: '데이터 (점)' });
+  if (truthRevealed()) {
+    const d = parseDataParams(cellById('data').executedCode);
+    series.push({ x: xr, y: xr.map((v) => d.slope * v + d.inter), color: '#188038', ls: '--', lw: 2, label: '정답 식' });
+  }
+  if (net.weights && net.live) {
+    const N = 80, xs = [], ys = [];
+    for (let i = 0; i <= N; i++) { const x = xr[0] + (xr[1] - xr[0]) * i / N; xs.push(x); const y = forward(net.weights, net.layers, x); ys.push(Number.isFinite(y) ? y : null); }
+    series.push({ x: xs, y: ys, color: '#e00000', ls: '-', lw: 3, label: 'AI 예측선' });
+  }
+  let ylim = null;
+  if (has) { const lo = Math.min(...viz.data.y), hi = Math.max(...viz.data.y), p = (hi - lo || 1) * 0.12; ylim = [lo - p, hi + p]; }
+  if (series.length) drawChart($('dataChart'), { series, height: 250, legend: true, grid: true, msScale: 0.5, ylim });
+  else placeholder($('dataChart'), 250, '🔒 ▶ STEP 2 셀을 실행하면 데이터 점이 나타나요');
+
+  // loss chart
+  const L = viz.losses;
+  const lc = $('lossChart');
+  if (L.length) drawChart(lc, { series: [{ x: L.map((_, i) => i + 1), y: L.map((v) => Number.isFinite(v) ? v : null), color: '#d62728', ls: '-', lw: 2 }], height: 150, yFloor0: true, grid: true, xlabel: 'epoch', ml: 40, font: 10, xticks: 4, yticks: 4 });
+  else placeholder(lc, 150, 'STEP 5 학습을 실행하면 그려져요');
+
+  // gradient descent chart (뉴런 1개 & 활성화 없음일 때)
+  const gd = $('gdChart');
+  const simple = net.layers.length === 1 && net.layers[0].units === 1 && net.layers[0].act === 'linear' && net.inDim === 1;
+  if (simple && has && net.weights && net.live) {
+    const w = net.weights[0][0][0][0], b = net.weights[0][1][0];
+    const X = viz.data.x, Yv = viz.data.y, n = X.length;
+    const lossAt = (ww) => { let s = 0; for (let i = 0; i < n; i++) { const e = ww * X[i] + b - Yv[i]; s += e * e; } return s / n; };
+    let sxx = 0, sxy = 0; for (let i = 0; i < n; i++) { sxx += X[i] * X[i]; sxy += X[i] * (Yv[i] - b); }
+    const wStar = sxx ? sxy / sxx : 0;
+    const span = Math.max(1.5, Math.abs(w - wStar) * 1.4);
+    const ws = [], ls = []; for (let i = 0; i <= 60; i++) { const ww = wStar - span + 2 * span * i / 60; ws.push(ww); ls.push(lossAt(ww)); }
+    const lw = lossAt(w);
+    let slope = 0; for (let i = 0; i < n; i++) slope += 2 * (w * X[i] + b - Yv[i]) * X[i]; slope /= n;
+    const dx = span * 0.35;
+    drawChart(gd, { series: [
+      { x: ws, y: ls, color: '#0f3057', ls: '-', lw: 2.5 },
+      { x: [w - dx, w + dx], y: [lw - slope * dx, lw + slope * dx], color: '#ff3b30', ls: '-', lw: 1.5 },
+      { x: [w], y: [lw], color: '#ff3b30', dot: [w, lw] },
+    ], height: 150, xlabel: 'W (가중치)', ml: 40, font: 10, xticks: 4, yticks: 4, ylim: [0, Math.max(...ls) * 1.05] });
+  } else placeholder(gd, 150, simple ? '학습을 시작하면 빨간 점이 내려가요' : '뉴런이 1개일 때 보여줘요');
+}
+function placeholder(cv, h, text) {
+  const dpr = window.devicePixelRatio || 1, W = cv.parentElement.clientWidth || 200;
+  cv.width = W * dpr; cv.height = h * dpr; cv.style.width = W + 'px'; cv.style.height = h + 'px';
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#f8fafc'; g.fillRect(0, 0, W, h); g.strokeStyle = '#e3e6ea'; g.setLineDash([4, 4]); g.strokeRect(.5, .5, W - 1, h - 1);
+  g.fillStyle = '#8a929d'; g.font = "12px 'Malgun Gothic',sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W / 2, h / 2);
+}
+
+/* =====================================================================
+   7. 시작
+   ===================================================================== */
+buildNotebook();
+syncControlsFromCode();
+['cNum', 'cSlope', 'cInter', 'cNoise'].forEach((id) => $(id).addEventListener('input', onDataControl));
+['cOpt', 'cLoss'].forEach((id) => $(id).addEventListener('change', onCompileControl));
+$('cLr').addEventListener('input', onCompileControl);
+$('cEpochs').addEventListener('input', onEpochControl);
+$('runAll').onclick = () => cells.forEach(runCell);
+$('trainBtn').onclick = () => ['model', 'compile', 'fit', 'plot'].forEach((id) => runCell(cellById(id)));
+$('moreBtn').onclick = () => ['fit', 'plot'].forEach((id) => runCell(cellById(id)));
+$('speed').onclick = (e) => { const s = e.target.dataset.s; if (!s) return; animSpeed = s; [...$('speed').children].forEach((b) => b.classList.toggle('on', b === e.target)); };
+$('restart').onclick = () => {
+  if (worker) worker.terminate();
+  evq.length = 0; runQ.length = 0; runBusy = false; execCount = 0;
+  Object.values(pendingDone).forEach((r) => r()); for (const k in pendingDone) delete pendingDone[k];
+  cells.forEach((c) => { c.queued = false; c.el.classList.remove('running', 'queued'); c.countEl.textContent = '[ ]'; c.outEl.innerHTML = ''; c.lastStream = null; c.executedCode = null; });
+  Object.assign(viz, { data: null, model: null, weights: null, losses: [], modelId: null, training: false, epochNow: 0, lastLoss: null });
+  renderViz();
+  startKernel();
+};
+window.addEventListener('resize', scheduleRender);
+renderViz();
+startKernel();
+</script>
+</body>
+</html>
